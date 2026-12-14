@@ -37,7 +37,7 @@ function Nav() {
     }`
 
   return (
-    <header className={`fixed inset-x-0 top-0 z-50 ${tone}`}>
+    <header className={`fixed inset-x-0 top-0 z-50 ${tone}`} style={dark ? { ['--logo-fruit' as string]: '#F5CE42' } : undefined}>
       <div className="mx-auto flex h-16 max-w-[1440px] items-center justify-between px-5 sm:px-8">
         <Link to="/" aria-label="BananaLens, ke beranda" className="rounded">
           <Logo onDark={dark} />
@@ -81,14 +81,12 @@ function Nav() {
 
 function Footer() {
   const { pathname } = useLocation()
-  const [year, setYear] = useState(__BUILD_YEAR__) // sama dengan HTML prerender, lalu disesuaikan
-  useEffect(() => setYear(new Date().getFullYear()), [])
   const dark = pathname === '/'
   return (
     <footer className={dark ? 'bg-jungle text-ivory/80' : 'bg-jungle text-ivory/80'}>
       <div className="mx-auto grid max-w-[1440px] gap-10 px-5 py-14 sm:px-8 md:grid-cols-[1.4fr_1fr_1fr]">
         <div className="on-dark max-w-sm">
-          <Logo onDark size="footer" />
+          <Logo className="text-ivory" size="footer" onDark />
           <p className="mt-4 text-[0.95rem] leading-relaxed">
             Klasifikasi kematangan pisang dari foto.
           </p>
@@ -105,7 +103,7 @@ function Footer() {
             ))}
           </ul>
         </nav>
-        <p className="self-end text-sm text-ivory/60">© {year} BananaLens</p>
+        <p className="self-end text-sm text-ivory/60">© {new Date().getFullYear()} BananaLens</p>
       </div>
     </footer>
   )

@@ -1,17 +1,13 @@
 import { StrictMode } from 'react'
-import { createRoot, hydrateRoot } from 'react-dom/client'
+import { createRoot } from 'react-dom/client'
 import { BrowserRouter } from 'react-router-dom'
 import './styles.css'
 import App from './App'
 
-const root = document.getElementById('root')!
-const app = (
+createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <BrowserRouter>
       <App />
     </BrowserRouter>
-  </StrictMode>
+  </StrictMode>,
 )
-// Beranda sudah berisi HTML hasil prerender; rute lain dikosongkan oleh skrip di index.html.
-if (root.hasChildNodes()) hydrateRoot(root, app)
-else createRoot(root).render(app)

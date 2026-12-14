@@ -1,8 +1,9 @@
-import { lazy, Suspense, useEffect, useRef } from 'react'
+import { lazy, Suspense, useEffect } from 'react'
 import { Route, Routes, useLocation } from 'react-router-dom'
 import Layout from './components/Layout'
-import Landing from './pages/Landing' // eager: halaman utama di-prerender saat build
+import EntryExperience, { PageLoading } from './components/EntryExperience'
 
+const Landing = lazy(() => import('./pages/Landing'))
 const Scanner = lazy(() => import('./pages/Scanner'))
 const Evaluation = lazy(() => import('./pages/Evaluation'))
 const About = lazy(() => import('./pages/About'))
@@ -10,11 +11,8 @@ const NotFound = lazy(() => import('./pages/NotFound'))
 
 function RouteEffects() {
   const { pathname } = useLocation()
-  const previous = useRef(pathname)
   useEffect(() => {
-    // Jangan lompat ke atas saat muat pertama (pengguna bisa saja sudah menggulir HTML prerender).
-    if (previous.current !== pathname) window.scrollTo(0, 0)
-    previous.current = pathname
+    window.scrollTo(0, 0)
     document.body.dataset.theme = pathname === '/' ? 'dark' : 'light'
     const titles: Record<string, string> = {
       '/': 'BananaLens — Kematangan pisang dari foto',
@@ -29,11 +27,14 @@ function RouteEffects() {
 }
 
 export default function App() {
+  const { pathname } = useLocation()
   return (
     <>
       <RouteEffects />
+      <EntryExperience />
       <Layout>
-        <Suspense fallback={<div className="min-h-[60svh]" aria-busy="true" />}>
+        <Suspense fallback={<PageLoading />}>
+          <div key={pathname} className="page-reveal">
           <Routes>
             <Route path="/" element={<Landing />} />
             <Route path="/scanner" element={<Scanner />} />
@@ -41,6 +42,7 @@ export default function App() {
             <Route path="/tentang" element={<About />} />
             <Route path="*" element={<NotFound />} />
           </Routes>
+          </div>
         </Suspense>
       </Layout>
     </>

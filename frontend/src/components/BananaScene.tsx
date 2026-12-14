@@ -1,5 +1,6 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef } from 'react'
 import { Canvas, useFrame, useThree } from '@react-three/fiber'
+import { Environment, Lightformer } from '@react-three/drei'
 import * as THREE from 'three'
 import { createBananaGeometry, createSkinTexture, skinColor } from '../lib/bananaGeometry'
 
@@ -19,26 +20,15 @@ interface SceneProps {
 const _c = new THREE.Color()
 const _v = new THREE.Vector3()
 
-interface Assets {
-  geometry: THREE.BufferGeometry
-  tex: THREE.Texture
-}
-
-/** Beri browser kesempatan menggambar/merespons input di antara pekerjaan berat. */
-const yieldToMain = () => new Promise<void>((resolve) => setTimeout(resolve, 0))
-
-function Banana({ progress, hud, still, capture, onReady, geometry, tex }: SceneProps & Assets) {
+function Banana({ progress, hud, still, capture, onReady }: SceneProps) {
   const group = useRef<THREE.Group>(null)
   const mesh = useRef<THREE.Mesh>(null)
-  const { viewport, camera, size } = useThree()
-  // Disimpan di ref: callback baru dari parent tidak boleh memicu inisialisasi ulang scene.
-  const readyRef = useRef(onReady)
-  readyRef.current = onReady
-  const frames = useRef(0)
-  const box = useRef<{ el: HTMLDivElement | null; key: string }>({ el: null, key: '' })
+  const { viewport, camera, size, gl, scene } = useThree()
   const pointer = useRef({ x: 0, y: 0, sx: 0, sy: 0 })
   const smoothed = useRef(capture ?? progress.current)
 
+  const geometry = useMemo(() => createBananaGeometry(), [])
+  const tex = useMemo(() => createSkinTexture(), [])
   const uniforms = useMemo(() => ({ uRipe: { value: 0 } }), [])
   const corners = useMemo(() => {
     const b = geometry.boundingBox!
@@ -99,22 +89,34 @@ function Banana({ progress, hud, still, capture, onReady, geometry, tex }: Scene
   }, [tex, uniforms])
 
   useEffect(() => {
-    if (still || capture !== undefined) return
+    let cancelled = false
+    // Keep the static poster visible until the actual scene has rendered and shaders are warm.
+    const warmup = async () => {
+      await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()))
+      if (cancelled) return
+      gl.compile(scene, camera)
+      gl.render(scene, camera)
+      requestAnimationFrame(() => {
+        if (!cancelled) onReady?.()
+      })
+    }
+    void warmup()
     const move = (e: PointerEvent) => {
       pointer.current.x = (e.clientX / window.innerWidth) * 2 - 1
       pointer.current.y = (e.clientY / window.innerHeight) * 2 - 1
     }
-    window.addEventListener('pointermove', move, { passive: true })
-    return () => window.removeEventListener('pointermove', move)
-  }, [still, capture])
-
-  useEffect(() => () => material.dispose(), [material])
+    if (!still && capture === undefined) window.addEventListener('pointermove', move, { passive: true })
+    return () => {
+      window.removeEventListener('pointermove', move)
+      geometry.dispose()
+      tex.dispose()
+      material.dispose()
+    }
+  }, [geometry, tex, material, still, capture, onReady])
 
   useFrame((state, dt) => {
     const g = group.current
     if (!g) return
-    // Frame ke-2 = pisang sudah benar-benar tergambar; poster boleh memudar.
-    if (frames.current < 2 && ++frames.current === 2) readyRef.current?.()
     const target = capture ?? progress.current
     // peredaman agar warna berubah halus saat scroll; tanpa peredaman bila gerak dikurangi/capture
     smoothed.current = capture !== undefined || still ? target : smoothed.current + (target - smoothed.current) * Math.min(1, dt * 5)
@@ -141,7 +143,7 @@ function Banana({ progress, hud, still, capture, onReady, geometry, tex }: Scene
 
     // Braket HUD: proyeksi 8 sudut bounding box ke layar
     const el = hud?.current
-    if (el && size.width >= 640) {
+    if (el) {
       g.updateMatrixWorld()
       let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity
       for (const c of corners) {
@@ -152,16 +154,11 @@ function Banana({ progress, hud, still, capture, onReady, geometry, tex }: Scene
         minY = Math.min(minY, y); maxY = Math.max(maxY, y)
       }
       const pad = 18
-      // Hanya sentuh DOM bila nilainya berubah; posisi memakai transform (tanpa layout).
-      const x = Math.round(minX - pad), y = Math.round(minY - pad)
-      const w = Math.round(maxX - minX + pad * 2), h = Math.round(maxY - minY + pad * 2)
-      const key = `${x},${y},${w},${h}`
-      if (box.current.el !== el || box.current.key !== key) {
-        box.current = { el, key }
-        el.style.transform = `translate3d(${x}px, ${y}px, 0)`
-        el.style.width = `${w}px`
-        el.style.height = `${h}px`
-      }
+      el.style.setProperty('--hx', `${(minX - pad).toFixed(1)}px`)
+      el.style.setProperty('--hy', `${(minY - pad).toFixed(1)}px`)
+      el.style.setProperty('--hw', `${(maxX - minX + pad * 2).toFixed(1)}px`)
+      el.style.setProperty('--hh', `${(maxY - minY + pad * 2).toFixed(1)}px`)
+      el.dataset.ready = '1'
     }
   })
 
@@ -199,120 +196,15 @@ function Motes({ count = 70 }: { count?: number }) {
   )
 }
 
-type Lf = { ring?: boolean; intensity: number; color: string; position: [number, number, number]; scale: [number, number, number] }
-const LIGHTFORMERS: Lf[] = [
-  { intensity: 3.2, color: '#fff4dc', position: [-4, 3, 3], scale: [5, 3, 1] },
-  { intensity: 2.2, color: '#d4f478', position: [5, 1, -2], scale: [3, 5, 1] },
-  { ring: true, intensity: 1.4, color: '#ffffff', position: [0, 4, 1], scale: [4, 4, 4] },
-  { intensity: 0.6, color: '#2f6b4a', position: [0, -4, 2], scale: [8, 2, 1] },
-]
-
-/** Pengganti ringan <Environment> + <Lightformer> (drei) dengan hasil render yang sama. */
-function StudioEnvironment() {
-  const gl = useThree((s) => s.gl)
-  const scene = useThree((s) => s.scene)
-  useLayoutEffect(() => {
-    const studio = new THREE.Scene()
-    const meshes = LIGHTFORMERS.map((l) => {
-      const mesh = new THREE.Mesh(
-        l.ring ? new THREE.RingGeometry(0.25, 0.5, 64) : new THREE.PlaneGeometry(1, 1),
-        new THREE.MeshBasicMaterial({ color: new THREE.Color(l.color).multiplyScalar(l.intensity), side: THREE.DoubleSide, toneMapped: false }),
-      )
-      mesh.position.set(...l.position)
-      mesh.scale.set(...l.scale)
-      mesh.lookAt(0, 0, 0)
-      studio.add(mesh)
-      return mesh
-    })
-    const target = new THREE.WebGLCubeRenderTarget(256)
-    target.texture.type = THREE.HalfFloatType
-    new THREE.CubeCamera(0.1, 1000, target).update(gl, studio)
-    scene.environment = target.texture
-    scene.environmentIntensity = 0.9
-    return () => {
-      scene.environment = null
-      target.dispose()
-      for (const m of meshes) {
-        m.geometry.dispose()
-        m.material.dispose()
-      }
-    }
-  }, [gl, scene])
-  return null
-}
-
-/** Harus menjadi anak terakhir Canvas: compile shader tanpa memblokir main thread, baru mulai render. */
-function Warmup({ tex, onCompiled }: { tex: THREE.Texture; onCompiled: () => void }) {
-  const gl = useThree((s) => s.gl)
-  const scene = useThree((s) => s.scene)
-  const camera = useThree((s) => s.camera)
-  useEffect(() => {
-    let cancelled = false
-    void (async () => {
-      await yieldToMain()
-      if (cancelled) return
-      gl.initTexture(tex)
-      await yieldToMain()
-      if (cancelled) return
-      await gl.compileAsync(scene, camera)
-      if (!cancelled) onCompiled()
-    })()
-    return () => {
-      cancelled = true
-    }
-  }, [gl, scene, camera, tex, onCompiled])
-  return null
-}
-
-/** Turunkan resolusi render sekali saja bila perangkat terbukti tidak kuat (< ~45 fps). */
-function AdaptiveDpr() {
-  const setDpr = useThree((s) => s.setDpr)
-  const sample = useRef({ n: 0, t: 0 })
-  useFrame((_, dt) => {
-    const m = sample.current
-    if (m.n > 150 || dt > 0.2) return // abaikan jeda tab/scroll keluar layar
-    m.n++
-    if (m.n > 30) m.t += dt
-    if (m.n === 150 && m.t / 120 > 1 / 45) setDpr(1)
-  })
-  return null
-}
-
 export default function BananaScene(props: SceneProps) {
   const { still, capture } = props
   const lowPower = typeof navigator !== 'undefined' && (navigator.hardwareConcurrency ?? 8) <= 4
-  const [assets, setAssets] = useState<Assets | null>(null)
-  const [compiled, setCompiled] = useState(false)
-  const markCompiled = useMemo(() => () => setCompiled(true), [])
-
-  // Geometri dan tekstur dibuat bertahap agar tidak menjadi satu long task.
-  useEffect(() => {
-    let cancelled = false
-    let made: Partial<Assets> = {}
-    void (async () => {
-      const small = window.innerWidth < 640 && capture === undefined
-      made.geometry = small ? createBananaGeometry(168, 40) : createBananaGeometry()
-      await yieldToMain()
-      if (cancelled) return
-      made.tex = createSkinTexture()
-      await yieldToMain()
-      if (!cancelled) setAssets(made as Assets)
-    })()
-    return () => {
-      cancelled = true
-      made.geometry?.dispose()
-      made.tex?.dispose()
-      made = {}
-    }
-  }, [capture])
-
-  if (!assets) return null
   return (
     <Canvas
       camera={{ position: [0, 0, 7], fov: 30, near: 0.1, far: 40 }}
       dpr={capture !== undefined ? 2 : [1, lowPower ? 1 : 1.35]}
       gl={{ antialias: true, alpha: true, powerPreference: 'high-performance', preserveDrawingBuffer: capture !== undefined }}
-      frameloop={!compiled || props.active === false ? 'never' : 'always'}
+      frameloop={props.active === false ? 'never' : 'always'}
       onCreated={({ gl }) => {
         gl.toneMapping = THREE.ACESFilmicToneMapping
         gl.toneMappingExposure = 1.05
@@ -325,11 +217,14 @@ export default function BananaScene(props: SceneProps) {
       <directionalLight position={[-3.5, 4, 5]} intensity={2.4} color="#fff0cf" />
       <directionalLight position={[4.5, 1.5, -3]} intensity={3.2} color="#d4f478" />
       <pointLight position={[0, -3, 2.5]} intensity={8} color="#2f6b4a" distance={9} />
-      <StudioEnvironment />
-      <Banana {...props} {...assets} />
+      <Environment resolution={256} frames={1} background={false} environmentIntensity={0.9}>
+        <Lightformer form="rect" intensity={3.2} color="#fff4dc" position={[-4, 3, 3]} scale={[5, 3, 1]} target={[0, 0, 0]} />
+        <Lightformer form="rect" intensity={2.2} color="#d4f478" position={[5, 1, -2]} scale={[3, 5, 1]} target={[0, 0, 0]} />
+        <Lightformer form="ring" intensity={1.4} color="#ffffff" position={[0, 4, 1]} scale={4} target={[0, 0, 0]} />
+        <Lightformer form="rect" intensity={0.6} color="#2f6b4a" position={[0, -4, 2]} scale={[8, 2, 1]} target={[0, 0, 0]} />
+      </Environment>
+      <Banana {...props} />
       {!still && capture === undefined && <Motes />}
-      {capture === undefined && <AdaptiveDpr />}
-      <Warmup tex={assets.tex} onCompiled={markCompiled} />
     </Canvas>
   )
 }

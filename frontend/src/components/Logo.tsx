@@ -1,20 +1,18 @@
-/**
- * Logo resmi BananaLens. `onDark` memakai varian yang sama persis, hanya teks "Banana"
- * dan braket pindai berwarna ivory agar terbaca di latar gelap.
- */
+/** Logo dengan maskot terpisah agar tulisan memakai font dan warna tema situs. */
 export function Logo({ onDark = false, size = 'nav', className = '' }: { onDark?: boolean; size?: 'nav' | 'footer'; className?: string }) {
-  const base = `/brand/${onDark ? 'logo-on-dark' : 'logo'}`
   return (
-    <img
-      src={`${base}-320.webp`}
-      srcSet={`${base}-320.webp 320w, ${base}-640.webp 640w`}
-      sizes={size === 'footer' ? '240px' : '(min-width: 640px) 160px, 136px'}
-      alt="BananaLens"
-      width={1364}
-      height={519}
-      className={`block h-auto ${size === 'footer' ? 'w-[240px]' : 'w-[136px] sm:w-[160px]'} ${className}`}
-      decoding="async"
-      loading={size === 'footer' ? 'lazy' : 'eager'}
-    />
+    <span className={`inline-flex items-center gap-[10px] align-middle ${className}`}>
+      <img
+        src="/brand/mascot.webp"
+        alt=""
+        width={size === 'footer' ? 40 : 40}
+        height={size === 'footer' ? 40 : 40}
+        className="size-8 object-contain sm:size-10"
+        decoding="async"
+      />
+      <span className={`font-display text-[1.35rem] leading-none font-bold tracking-tight ${onDark ? 'text-ivory' : 'text-jungle'}`}>
+        Banana<span className="text-[#F5CE42]">Lens</span>
+      </span>
+    </span>
   )
 }

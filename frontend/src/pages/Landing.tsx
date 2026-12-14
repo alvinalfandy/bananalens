@@ -1,12 +1,15 @@
-import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react'
+import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
+import gsap from 'gsap'
+import { ScrollTrigger } from 'gsap/ScrollTrigger'
 import { ArrowRight, Camera, Eye, Scan } from '@phosphor-icons/react'
 import BotanicalBackdrop from '../components/BotanicalBackdrop'
 import evalData from '../data/evaluation.json'
 import { CLASS_META, CLASS_ORDER } from '../lib/classes'
 
-const loadScene = () => import('../components/BananaScene')
-const BananaScene = lazy(loadScene)
+gsap.registerPlugin(ScrollTrigger)
+
+const BananaScene = lazy(() => import('../components/BananaScene'))
 
 /** Peta posisi scroll (0..1) → tahap warna ilustrasi (0..1). Murni ilustrasi, bukan keluaran model. */
 const ANCHORS: [number, number][] = [
@@ -31,9 +34,7 @@ const stageAt = (p: number) => STAGE_EDGES.filter((e) => p >= e).length // 0..4
 function hasWebGL() {
   try {
     const c = document.createElement('canvas')
-    const gl = c.getContext('webgl2') || c.getContext('webgl')
-    gl?.getExtension('WEBGL_lose_context')?.loseContext() // lepaskan konteks uji
-    return !!gl
+    return !!(c.getContext('webgl2') || c.getContext('webgl'))
   } catch {
     return false
   }
@@ -55,32 +56,18 @@ export default function Landing() {
   const headRef = useRef<HTMLDivElement>(null)
   const progress = useRef(ANCHORS[0][1])
   const [stage, setStage] = useState(0)
-  const [still, setStill] = useState(false)
+  const [webgl] = useState(hasWebGL)
+  const [still] = useState(reduced)
   const [sceneReady, setSceneReady] = useState(false)
   const [mountScene, setMountScene] = useState(false)
   const [active, setActive] = useState(true)
-  const onSceneReady = useCallback(() => setSceneReady(true), [])
 
-  // Urutan: teks + poster tampil dulu, lalu unduh 3D, lalu inisialisasi setelah animasi masuk selesai.
+  // Muat 3D setelah paint pertama (poster statis tampil lebih dulu)
   useEffect(() => {
-    setStill(reduced())
-    let timer = 0
-    let idle = 0
-    const ric = typeof window.requestIdleCallback === 'function'
-    const raf = requestAnimationFrame(() => {
-      if (!hasWebGL()) return
-      void loadScene()
-      timer = window.setTimeout(() => {
-        if (ric) idle = window.requestIdleCallback(() => setMountScene(true), { timeout: 600 })
-        else setMountScene(true)
-      }, 550)
-    })
-    return () => {
-      cancelAnimationFrame(raf)
-      clearTimeout(timer)
-      if (ric) window.cancelIdleCallback(idle)
-    }
-  }, [])
+    if (!webgl) return
+    const id = 'requestIdleCallback' in window ? (window as any).requestIdleCallback(() => setMountScene(true), { timeout: 800 }) : setTimeout(() => setMountScene(true), 200)
+    return () => ('cancelIdleCallback' in window ? (window as any).cancelIdleCallback(id) : clearTimeout(id))
+  }, [webgl])
 
   // Jeda render 3D saat hero di luar layar
   useEffect(() => {
@@ -91,38 +78,33 @@ export default function Landing() {
     return () => io.disconnect()
   }, [])
 
-  // GSAP ScrollTrigger dimuat setelah paint pertama; animasi masuk hero memakai CSS (styles.css).
-  useEffect(() => {
-    let cancelled = false
-    let revert: (() => void) | undefined
-    void Promise.all([import('gsap'), import('gsap/ScrollTrigger')]).then(([{ default: gsap }, { ScrollTrigger }]) => {
-      if (cancelled) return
-      gsap.registerPlugin(ScrollTrigger)
-      const ctx = gsap.context(() => {
-        const sync = (self: { progress: number }) => {
+  useLayoutEffect(() => {
+    const ctx = gsap.context(() => {
+      ScrollTrigger.create({
+        trigger: storyRef.current,
+        start: 'top top',
+        end: 'bottom bottom',
+        onUpdate: (self) => {
           progress.current = ripenessAt(self.progress)
           const s = stageAt(self.progress)
           setStage((prev) => (prev === s ? prev : s))
-        }
-        const st = ScrollTrigger.create({ trigger: storyRef.current, start: 'top top', end: 'bottom bottom', onUpdate: sync, onRefresh: sync })
-        sync(st) // bila pengguna sudah menggulir sebelum GSAP siap
-        if (!reduced()) {
-          gsap.utils.toArray<HTMLElement>('[data-leaf]').forEach((el, i) => {
-            gsap.to(el, {
-              yPercent: i % 2 ? -9 : 9,
-              xPercent: i % 2 ? 3 : -3,
-              ease: 'none',
-              scrollTrigger: { trigger: storyRef.current, start: 'top top', end: 'bottom bottom', scrub: true },
-            })
+        },
+      })
+      if (!reduced()) {
+        gsap.utils.toArray<HTMLElement>('[data-leaf]').forEach((el, i) => {
+          gsap.to(el, {
+            yPercent: i % 2 ? -9 : 9,
+            xPercent: i % 2 ? 3 : -3,
+            ease: 'none',
+            scrollTrigger: { trigger: storyRef.current, start: 'top top', end: 'bottom bottom', scrub: true },
           })
-        }
-      }, storyRef)
-      revert = () => ctx.revert()
-    })
-    return () => {
-      cancelled = true
-      revert?.()
-    }
+        })
+        // Satu momen masuk yang terorkestrasi: baris judul naik dari topeng
+        gsap.from('[data-line]', { yPercent: 108, duration: 0.8, ease: 'expo.out', stagger: 0.08 })
+        gsap.from('[data-intro]', { opacity: 0, y: 8, duration: 0.45, ease: 'power3.out', stagger: 0.06, delay: 0.08 })
+      }
+    }, storyRef)
+    return () => ctx.revert()
   }, [])
 
   const poster = Math.min(3, Math.max(0, stage === 0 ? 0 : stage - 1))
@@ -131,13 +113,13 @@ export default function Landing() {
   return (
     <main>
       {/* ======================= HERO + CERITA PEMATANGAN ======================= */}
-      <div ref={storyRef} className="relative h-[460svh] motion-reduce:h-[100svh]">
+      <div ref={storyRef} className="relative" style={{ height: still ? '100svh' : '460svh' }}>
         <div ref={stickyRef} className="grain on-dark sticky top-0 h-[100svh] w-full overflow-hidden text-ivory">
           <BotanicalBackdrop />
           <div
             aria-hidden="true"
-            className="hero-glow absolute left-[58%] top-[44%] size-[calc(min(70vw,720px)+128px)] -translate-x-1/2 -translate-y-1/2 opacity-[0.22] transition-[background-color] duration-700 max-sm:left-1/2 max-sm:top-[30%]"
-            style={{ backgroundColor: glow }}
+            className="absolute left-[58%] top-[44%] size-[min(70vw,720px)] -translate-x-1/2 -translate-y-1/2 rounded-full opacity-[0.22] blur-3xl transition-[background-color] duration-700 max-sm:left-1/2 max-sm:top-[30%]"
+            style={{ background: glow }}
           />
 
           {/* Poster statis: tampil segera, juga fallback tanpa WebGL */}
@@ -151,21 +133,21 @@ export default function Landing() {
               className={`pointer-events-none absolute inset-0 size-full object-cover transition-opacity duration-500 ${sceneReady ? 'opacity-0' : 'opacity-100'}`}
             />
           </picture>
-          {mountScene && (
+          {webgl && mountScene && (
             <div className="absolute inset-0" style={{ opacity: sceneReady ? 1 : 0, transition: 'opacity 600ms' }}>
               <Suspense fallback={null}>
-                <BananaScene progress={progress} hud={hudRef} still={still} active={active} onReady={onSceneReady} />
+                <BananaScene progress={progress} hud={hudRef} still={still} active={active} onReady={() => setSceneReady(true)} />
               </Suspense>
             </div>
           )}
 
           {/* Braket HUD: mengikuti proyeksi bounding box 3D yang sebenarnya */}
-          {sceneReady && (
+          {webgl && sceneReady && (
             <div
               ref={hudRef}
               aria-hidden="true"
-              className="pointer-events-none absolute left-0 top-0 text-lime/90 transition-opacity duration-500 max-sm:hidden"
-              style={{ opacity: stage === 0 ? 0.9 : 0.55 }}
+              className="pointer-events-none absolute text-lime/90 transition-opacity duration-500 max-sm:hidden"
+              style={{ left: 'var(--hx)', top: 'var(--hy)', width: 'var(--hw)', height: 'var(--hh)', opacity: stage === 0 ? 0.9 : 0.55 }}
             >
               <div className="brackets" style={{ ['--s' as string]: '26px' }} />
               <span className="mono absolute -top-6 left-0 text-[0.75rem] text-lime/80">objek: pisang</span>
@@ -188,14 +170,14 @@ export default function Landing() {
                   <span data-line className="block">Kenali kematangan</span>
                 </span>
                 <span className="block overflow-hidden pb-[0.08em] text-lime">
-                  <span data-line className="block" style={{ '--d': '80ms' } as React.CSSProperties}>dari foto pisang</span>
+                  <span data-line className="block">dari foto pisang</span>
                 </span>
               </h1>
               <div className="mt-7 grid items-end gap-6 md:grid-cols-[minmax(0,34rem)_1fr]">
                 <p data-intro className="max-w-[34rem] text-[1.08rem] leading-relaxed text-ivory/85">
                   Unggah foto pisang. BananaLens menentukan tingkat kematangannya dan menunjukkan bagian gambar yang paling memengaruhi keputusan model.
                 </p>
-                <div data-intro className="flex flex-wrap gap-3 md:justify-end" style={{ '--d': '140ms' } as React.CSSProperties}>
+                <div data-intro className="flex flex-wrap gap-3 md:justify-end">
                   <Link to="/scanner" className="btn btn-lime">
                     Mulai Analisis <ArrowRight size={20} weight="bold" />
                   </Link>
@@ -204,7 +186,7 @@ export default function Landing() {
                   </Link>
                 </div>
               </div>
-              <p data-intro style={{ '--d': '200ms' } as React.CSSProperties} className="mono mt-8 hidden text-[0.8rem] text-ivory/50 sm:block">
+              <p data-intro className="mono mt-8 hidden text-[0.8rem] text-ivory/50 sm:block">
                 Gulir untuk melihat ilustrasi proses pematangan
               </p>
             </div>
