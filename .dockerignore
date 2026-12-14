@@ -17,5 +17,6 @@ STATUS.md
 *.log
 *.bak
 deploy/bananalens.env
+backend/model/banana_model.pth
 **/.env
 .git

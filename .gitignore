@@ -28,6 +28,7 @@ frontend/src/capture.tsx
 .env.*
 !.env.example
 deploy/bananalens.env
+backend/model/banana_model.pth
 
 # Local editor and operating-system files
 .vscode/

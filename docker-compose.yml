@@ -6,3 +6,5 @@ services:
     ports: ["127.0.0.1:8000:8000"]   # hanya lokal; publikasikan lewat Nginx
     env_file: deploy/bananalens.env
     mem_limit: 2g
+    volumes:
+      - ./backend/model/banana_model.pth:/app/backend/model/banana_model.pth:ro

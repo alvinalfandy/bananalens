@@ -16,12 +16,14 @@ BananaLens estimates banana ripeness from a photo. It pairs an EfficientNet-B0 c
 
 - **Frontend:** React, TypeScript, Vite, Tailwind CSS, Motion, Three.js, and React Three Fiber.
 - **Backend:** FastAPI, PyTorch, torchvision, Pillow, and NumPy.
-- **Model:** fine-tuned EfficientNet-B0, 224 × 224 input, four ripeness classes.
+- **Model:** fine-tuned EfficientNet-B0, initialized from `torchvision.models.EfficientNet_B0_Weights.DEFAULT` (`IMAGENET1K_V1`), 224 × 224 input, four ripeness classes. See the [official Torchvision weights documentation](https://docs.pytorch.org/vision/main/models/generated/torchvision.models.efficientnet_b0.html).
 - **Deployment:** Docker Compose or systemd with Nginx as a reverse proxy.
 
 ## Model evaluation
 
 The supplied BananaID experiment results report performance on a final test set of 296 images. These are the recorded experiment results, not a new independent evaluation.
+
+The training run initialized from Torchvision's `IMAGENET1K_V1` weights and fine-tuned on BananaID. The trained checkpoint is not included in this repository: Torchvision says pretrained weights may have terms derived from their training datasets, while the ImageNet access agreement we reviewed does not explicitly settle redistribution of fine-tuned checkpoint weights. Obtain a separately authorized checkpoint and place it at `backend/model/banana_model.pth` before starting the API.
 
 | Metric | Result |
 | --- | ---: |
@@ -55,6 +57,8 @@ pip install -r requirements-prod.txt
 uvicorn app.main:app --port 8000
 ```
 
+Before starting the API, place an authorized `banana_model.pth` at `backend/model/banana_model.pth`. The expected checksum is recorded in `backend/model/banana_model.pth.sha256`.
+
 Start the frontend in a second terminal:
 
 ```bash
@@ -69,14 +73,18 @@ To build the frontend for the API server, run `npm run build` from `frontend/`. 
 
 ## Deployment
 
-For Docker, copy `deploy/bananalens.env.example` to `deploy/bananalens.env`, then run:
+For Docker, place an authorized checkpoint at `backend/model/banana_model.pth`, copy `deploy/bananalens.env.example` to `deploy/bananalens.env`, then run:
 
 ```bash
 docker compose up -d --build
 ```
 
-The compose file binds the service to localhost. Put a TLS-enabled reverse proxy in front of it for public access; HTTPS is required for browser camera access. See [DEPLOYMENT.md](DEPLOYMENT.md) and the generic examples in `deploy/` for systemd and Nginx.
+The Compose service mounts the checkpoint read-only instead of copying it into the image. It binds the service to localhost. Put a TLS-enabled reverse proxy in front of it for public access; HTTPS is required for browser camera access. See [DEPLOYMENT.md](DEPLOYMENT.md) and the generic examples in `deploy/` for systemd and Nginx.
 
-## Repository notes
+## Dataset attribution and project licensing
 
-The project does not currently include a reuse license. Third-party packages and assets remain subject to their respective licenses. Confirm publication rights for the trained model and project assets before redistributing them.
+The supplied model metadata identifies BananaID as the training dataset. The checkpoint is a model trained from that dataset; the original dataset images are not included here.
+
+BananaID: Siti Mutrofin, Chastine Fatichah, Anny Yuniarti, and Eko Setiawan (2025), *An image dataset of banana varieties and ripeness stages in Indonesia designed for classification*, Mendeley Data, Version 1, [DOI: 10.17632/h6n5srjjyw.1](https://doi.org/10.17632/h6n5srjjyw.1). The dataset is published under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
+
+Font and icon notices, including the font license text, are in [third-party-assets.txt](frontend/public/licenses/third-party-assets.txt); the frontend build copies this notice to `/licenses/third-party-assets.txt`. This repository does not assign a reuse license to the BananaLens source code or checkpoint.
