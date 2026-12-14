@@ -1,0 +1,8 @@
+services:
+  bananalens:
+    build: .
+    image: bananalens:1.0.0
+    restart: unless-stopped
+    ports: ["127.0.0.1:8000:8000"]   # hanya lokal; publikasikan lewat Nginx
+    env_file: deploy/bananalens.env
+    mem_limit: 2g
