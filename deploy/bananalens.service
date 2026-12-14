@@ -1,0 +1,22 @@
+[Unit]
+Description=BananaLens API + frontend (FastAPI/uvicorn)
+After=network.target
+
+[Service]
+User=bananalens
+Group=bananalens
+WorkingDirectory=/opt/bananalens/backend
+EnvironmentFile=/etc/bananalens.env
+Environment=BANANALENS_FRONTEND_DIST=/opt/bananalens/frontend/dist
+ExecStart=/opt/bananalens/venv/bin/uvicorn app.main:app --host 127.0.0.1 --port 8000 --workers 1 --proxy-headers --forwarded-allow-ips 127.0.0.1
+Restart=on-failure
+RestartSec=3
+TimeoutStartSec=90
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+ReadOnlyPaths=/opt/bananalens
+
+[Install]
+WantedBy=multi-user.target
