@@ -21,7 +21,7 @@ frontend/playwright-report/
 frontend/e2e/results.json
 frontend/capture.html
 frontend/src/capture.tsx
-scripts/
+/scripts/
 
 # Local configuration and secrets
 .env
