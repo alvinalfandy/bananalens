@@ -1,0 +1,35 @@
+{
+  "source": "Hasil eksperimen yang diberikan tim (Google Colab). Tidak diubah.",
+  "dataset": "BananaID",
+  "classes": ["Unripe", "Half_Ripe", "Ripe", "Overripe"],
+  "class_labels_id": {"Unripe": "Mentah", "Half_Ripe": "Setengah matang", "Ripe": "Matang", "Overripe": "Terlalu matang"},
+  "final_test": {
+    "model": "EfficientNet-B0 (fine-tuned)",
+    "total": 296, "correct": 261, "wrong": 35,
+    "accuracy": 88.18, "macro_precision": 89.30, "macro_recall": 87.52, "macro_f1": 88.01, "weighted_f1": 88.07
+  },
+  "classification_report": [
+    {"class": "Unripe", "precision": 88.71, "recall": 91.67, "f1": 90.16, "support": 60},
+    {"class": "Half_Ripe", "precision": 88.57, "recall": 86.11, "f1": 87.32, "support": 72},
+    {"class": "Ripe", "precision": 83.64, "recall": 95.83, "f1": 89.32, "support": 96},
+    {"class": "Overripe", "precision": 96.30, "recall": 76.47, "f1": 85.25, "support": 68}
+  ],
+  "confusion_matrix": {
+    "order": ["Unripe", "Half_Ripe", "Ripe", "Overripe"],
+    "rows_true_cols_pred": [[55, 5, 0, 0], [6, 62, 3, 1], [0, 3, 92, 1], [1, 0, 15, 52]]
+  },
+  "validation_comparison": [
+    {"model": "MobileNetV2 sebelum fine-tuning", "accuracy": 77.05},
+    {"model": "MobileNetV2 setelah fine-tuning", "accuracy": 83.22},
+    {"model": "EfficientNet-B0 sebelum fine-tuning", "accuracy": 80.14},
+    {"model": "EfficientNet-B0 setelah fine-tuning", "accuracy": 85.96}
+  ],
+  "best_validation": {"epoch": 10, "macro_f1": 0.8583},
+  "by_variety": [
+    {"variety": "Ambon", "total": 72, "correct": 66, "wrong": 6, "accuracy": 91.67},
+    {"variety": "Cavendish", "total": 56, "correct": 54, "wrong": 2, "accuracy": 96.43},
+    {"variety": "Mas", "total": 60, "correct": 54, "wrong": 6, "accuracy": 90.00},
+    {"variety": "Raja", "total": 64, "correct": 49, "wrong": 15, "accuracy": 76.56},
+    {"variety": "Saba", "total": 44, "correct": 38, "wrong": 6, "accuracy": 86.36}
+  ]
+}
