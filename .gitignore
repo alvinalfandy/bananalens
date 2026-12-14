@@ -1,0 +1,51 @@
+# Python
+__pycache__/
+*.py[cod]
+*.so
+.venv/
+venv/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage*
+htmlcov/
+
+# Node and generated frontend output
+node_modules/
+dist/
+dist-ssr/
+.vite/
+*.tsbuildinfo
+frontend/test-results/
+frontend/playwright-report/
+frontend/e2e/results.json
+frontend/capture.html
+frontend/src/capture.tsx
+scripts/
+
+# Local configuration and secrets
+.env
+.env.*
+!.env.example
+deploy/bananalens.env
+
+# Local editor and operating-system files
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+
+# Source snapshots, archives, and internal handoff notes
+frontend/src/src/
+*.zip
+*.bak
+*.log
+AGENTS.md
+CLAUDE.md
+GEMINI.md
+STATUS.md
+HANDOFF.md
+
+# Local screenshots and generated capture output
+screenshots/
+debug-screenshots/
