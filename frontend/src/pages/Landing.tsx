@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { Component, type ReactNode, useCallback, lazy, Suspense, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import gsap from 'gsap'
 import { ScrollTrigger } from 'gsap/ScrollTrigger'
@@ -31,13 +31,11 @@ function ripenessAt(p: number) {
 const STAGE_EDGES = [0.17, 0.42, 0.62, 0.82] // hero | mentah | setengah | matang | terlalu matang
 const stageAt = (p: number) => STAGE_EDGES.filter((e) => p >= e).length // 0..4
 
-function hasWebGL() {
-  try {
-    const c = document.createElement('canvas')
-    return !!(c.getContext('webgl2') || c.getContext('webgl'))
-  } catch {
-    return false
-  }
+// WebGL2 opsional. Poster tetap terlihat bila browser tidak bisa membuat konteks.
+class SceneFallback extends Component<{children: ReactNode}, {failed: boolean}> {
+  state = { failed: false }
+  static getDerivedStateFromError() { return { failed: true } }
+  render() { return this.state.failed ? null : this.props.children }
 }
 
 const reduced = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches
@@ -56,18 +54,23 @@ export default function Landing() {
   const headRef = useRef<HTMLDivElement>(null)
   const progress = useRef(ANCHORS[0][1])
   const [stage, setStage] = useState(0)
-  const [webgl] = useState(hasWebGL)
   const [still] = useState(reduced)
   const [sceneReady, setSceneReady] = useState(false)
   const [mountScene, setMountScene] = useState(false)
   const [active, setActive] = useState(true)
 
-  // Muat 3D setelah paint pertama (poster statis tampil lebih dulu)
+  const onReady = useCallback(() => setSceneReady(true), [])
+  // WebGL tidak menghalangi tampilan awal atau mengunduh renderer di rute lain.
   useEffect(() => {
-    if (!webgl) return
-    const id = 'requestIdleCallback' in window ? (window as any).requestIdleCallback(() => setMountScene(true), { timeout: 800 }) : setTimeout(() => setMountScene(true), 200)
-    return () => ('cancelIdleCallback' in window ? (window as any).cancelIdleCallback(id) : clearTimeout(id))
-  }, [webgl])
+    if (still || !window.WebGL2RenderingContext) return
+    const start = () => setMountScene(true)
+    if (typeof requestIdleCallback === 'function') {
+      const id = requestIdleCallback(start, { timeout: 800 })
+      return () => cancelIdleCallback(id)
+    }
+    const frame = requestAnimationFrame(start)
+    return () => cancelAnimationFrame(frame)
+  }, [still])
 
   // Jeda render 3D saat hero di luar layar
   useEffect(() => {
@@ -133,16 +136,16 @@ export default function Landing() {
               className={`pointer-events-none absolute inset-0 size-full object-cover transition-opacity duration-500 ${sceneReady ? 'opacity-0' : 'opacity-100'}`}
             />
           </picture>
-          {webgl && mountScene && (
+          {mountScene && (
             <div className="absolute inset-0" style={{ opacity: sceneReady ? 1 : 0, transition: 'opacity 600ms' }}>
-              <Suspense fallback={null}>
-                <BananaScene progress={progress} hud={hudRef} still={still} active={active} onReady={() => setSceneReady(true)} />
-              </Suspense>
+              <SceneFallback><Suspense fallback={null}>
+                <BananaScene progress={progress} hud={hudRef} still={still} active={active} onReady={onReady} />
+              </Suspense></SceneFallback>
             </div>
           )}
 
           {/* Braket HUD: mengikuti proyeksi bounding box 3D yang sebenarnya */}
-          {webgl && sceneReady && (
+          {sceneReady && (
             <div
               ref={hudRef}
               aria-hidden="true"
@@ -158,12 +161,13 @@ export default function Landing() {
           {/* Konten tahap 0: hero */}
           <div
             className="absolute inset-0 flex flex-col justify-end px-5 pb-10 sm:px-8 sm:pb-14"
+            inert={stage !== 0}
             style={{ pointerEvents: stage === 0 ? 'auto' : 'none', opacity: stage === 0 ? 1 : 0, transform: stage === 0 ? 'none' : 'translateY(-24px)', transition: 'opacity 500ms var(--ease-out-quart), transform 500ms var(--ease-out-quart)' }}
             aria-hidden={stage !== 0}
           >
             <div ref={headRef} className="mx-auto w-full max-w-[1440px]">
               <h1
-                className="font-display text-[clamp(2.7rem,8.4vw,8.8rem)] leading-[0.86] tracking-[-0.045em]"
+                className="hero-title font-display text-[clamp(2.4rem,8.4vw,8.8rem)] leading-[0.86] tracking-[-0.045em]"
                 style={{ fontStretch: '78%', fontWeight: 720 }}
               >
                 <span className="block overflow-hidden pb-[0.06em]">
@@ -186,7 +190,7 @@ export default function Landing() {
                   </Link>
                 </div>
               </div>
-              <p data-intro className="mono mt-8 hidden text-[0.8rem] text-ivory/50 sm:block">
+              <p data-intro className="mono mt-8 hidden text-[0.8rem] text-ivory/75 sm:block">
                 Gulir untuk melihat ilustrasi proses pematangan
               </p>
             </div>
@@ -212,7 +216,7 @@ export default function Landing() {
                     {m.id}
                   </h2>
                   <p className="mt-4 max-w-md text-[1.05rem] leading-relaxed text-ivory/85">{s.body}</p>
-                  <p className="mono mt-5 text-[0.78rem] text-ivory/55">
+                  <p className="mono mt-5 text-[0.78rem] text-ivory/75">
                     Warna pada pisang 3D hanya ilustrasi proses pematangan, bukan hasil prediksi model.
                   </p>
                 </div>
@@ -257,13 +261,13 @@ export default function Landing() {
       </section>
 
       {/* ======================= ANGKA ======================= */}
-      <section className="bg-paper px-5 py-24 text-ink sm:px-8 sm:py-32">
+      <section className="paper-page bg-paper px-5 py-24 text-ink sm:px-8 sm:py-32">
         <div className="mx-auto max-w-[1440px]">
           <h2 className="max-w-4xl text-[clamp(2.2rem,5.2vw,4.6rem)] leading-[0.95]" style={{ fontStretch: '82%' }}>
-            Angka yang diuji, termasuk bagian yang belum bagus.
+            Akurasi dan batas kemampuan model
           </h2>
           <dl className="mt-14 grid gap-x-10 gap-y-12 sm:grid-cols-2 lg:grid-cols-4">
-            <Stat v={`${evalData.final_test.accuracy.toFixed(2).replace('.', ',')}%`} t="Akurasi uji" d={`${evalData.final_test.correct} dari ${evalData.final_test.total} gambar uji diprediksi benar.`} />
+            <Stat v={`${evalData.final_test.accuracy.toFixed(2).replace('.', ',')}%`} t="Akurasi klasifikasi" d={`${evalData.final_test.correct} dari ${evalData.final_test.total} gambar uji diprediksi benar.`} />
             <Stat v={`${evalData.final_test.macro_f1.toFixed(2).replace('.', ',')}%`} t="Macro F1-score" d="Rata-rata F1 keempat kelas dengan bobot sama." />
             <Stat v="76,56%" t="Akurasi varietas Raja" d="Terendah di antara lima varietas. Cavendish tertinggi dengan 96,43%." />
             <Stat v="76,47%" t="Recall Terlalu matang" d="15 dari 68 pisang terlalu matang dikira Matang." />
@@ -275,15 +279,15 @@ export default function Landing() {
       </section>
 
       {/* ======================= CARA KERJA ======================= */}
-      <section className="bg-ivory px-5 py-24 text-ink sm:px-8 sm:py-28">
+      <section className="light-section bg-ivory px-5 py-24 text-ink sm:px-8 sm:py-28">
         <div className="mx-auto max-w-[1440px]">
           <h2 className="text-[clamp(2rem,4.4vw,3.8rem)] leading-[0.98]" style={{ fontStretch: '82%' }}>
             Tiga langkah dari foto ke penjelasan
           </h2>
           <ol className="mt-12 grid gap-10 md:grid-cols-3">
             {[
-              { i: Camera, t: 'Ambil atau unggah foto', d: 'Foto dari kamera ponsel atau berkas JPG, PNG, WebP hingga 8 MB. Foto tidak disimpan di server.' },
-              { i: Scan, t: 'Model membaca kematangan', d: 'Gambar diubah ke 224 × 224 piksel dan dinilai EfficientNet-B0. Hasilnya skor untuk empat kelas.' },
+              { i: Camera, t: 'Ambil atau unggah foto', d: 'Foto dari kamera ponsel atau berkas JPG, PNG, WebP hingga 8 MB. Foto tidak diarsipkan di server.' },
+              { i: Scan, t: 'Model membaca kematangan', d: 'Setelah satu pisang terdeteksi, EfficientNet-B0 menilai foto pada ukuran 224 × 224 piksel.' },
               { i: Eye, t: 'Periksa alasannya', d: 'Grad-CAM menampilkan area yang memengaruhi prediksi. Bandingkan dengan penilaian Anda sendiri.' },
             ].map((s, n) => (
               <li key={s.t} className="border-t-2 border-jungle pt-5">
@@ -360,7 +364,7 @@ function GradcamSchematic() {
           <span className="mono absolute -bottom-7 left-0 text-[0.75rem] text-ivory/60">Peta aktivasi 7 × 7</span>
         </div>
       </div>
-      <figcaption className="mono mt-12 text-[0.78rem] text-ivory/55">
+      <figcaption className="mono mt-12 text-[0.78rem] text-ivory/75">
         Skema ilustratif cara kerja Grad-CAM. Peta nyata dihasilkan untuk setiap foto di halaman Pemindai.
       </figcaption>
     </figure>

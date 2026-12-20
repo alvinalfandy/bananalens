@@ -15,15 +15,16 @@ interface SceneProps {
   onReady?: () => void
   /** false = render dihentikan (di luar viewport) untuk menghemat GPU */
   active?: boolean
+  study?: boolean
 }
 
 const _c = new THREE.Color()
 const _v = new THREE.Vector3()
 
-function Banana({ progress, hud, still, capture, onReady }: SceneProps) {
+function Banana({ progress, hud, still, capture, onReady, study }: SceneProps) {
   const group = useRef<THREE.Group>(null)
   const mesh = useRef<THREE.Mesh>(null)
-  const { viewport, camera, size, gl, scene } = useThree()
+  const { viewport, camera, size } = useThree()
   const pointer = useRef({ x: 0, y: 0, sx: 0, sy: 0 })
   const smoothed = useRef(capture ?? progress.current)
 
@@ -89,24 +90,24 @@ function Banana({ progress, hud, still, capture, onReady }: SceneProps) {
   }, [tex, uniforms])
 
   useEffect(() => {
-    let cancelled = false
-    // Keep the static poster visible until the actual scene has rendered and shaders are warm.
-    const warmup = async () => {
-      await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()))
-      if (cancelled) return
-      gl.compile(scene, camera)
-      gl.render(scene, camera)
-      requestAnimationFrame(() => {
-        if (!cancelled) onReady?.()
-      })
+    // Tunggu bingkai yang benar-benar selesai digambar oleh R3F.
+    // Hindari kompilasi shader dan render sinkron kedua di thread utama.
+    const fruit = mesh.current
+    let frame = 0
+    if (fruit) {
+      fruit.onAfterRender = () => {
+        fruit.onAfterRender = () => {}
+        frame = requestAnimationFrame(() => onReady?.())
+      }
     }
-    void warmup()
     const move = (e: PointerEvent) => {
       pointer.current.x = (e.clientX / window.innerWidth) * 2 - 1
       pointer.current.y = (e.clientY / window.innerHeight) * 2 - 1
     }
     if (!still && capture === undefined) window.addEventListener('pointermove', move, { passive: true })
     return () => {
+      cancelAnimationFrame(frame)
+      if (fruit) fruit.onAfterRender = () => {}
       window.removeEventListener('pointermove', move)
       geometry.dispose()
       tex.dispose()
@@ -132,9 +133,9 @@ function Banana({ progress, hud, still, capture, onReady }: SceneProps) {
     pt.sy += (pt.y - pt.sy) * Math.min(1, dt * 3)
 
     const wide = viewport.width / viewport.height > 1.1
-    const s = Math.min(1.05, (viewport.width * (wide ? 0.47 : 0.92)) / 3.95)
+    const s = study ? Math.min(1.22, viewport.width * .82 / 3.95) : Math.min(1.05, (viewport.width * (wide ? 0.47 : 0.92)) / 3.95)
     g.scale.setScalar(s)
-    g.position.set(wide ? viewport.width * 0.1 : 0, (wide ? 0.05 : viewport.height * 0.17) + Math.sin(t * 0.9) * 0.07, 0)
+    g.position.set(!study && wide ? viewport.width * 0.1 : 0, (study ? 0 : wide ? 0.05 : viewport.height * 0.17) + Math.sin(t * 0.9) * 0.07, 0)
     g.rotation.set(
       0.18 + Math.sin(t * 0.55) * 0.05 + pt.sy * 0.12,
       -0.55 + Math.sin(t * 0.33) * 0.14 + pt.sx * 0.28 + p * 1.15,
@@ -158,7 +159,7 @@ function Banana({ progress, hud, still, capture, onReady }: SceneProps) {
       el.style.setProperty('--hy', `${(minY - pad).toFixed(1)}px`)
       el.style.setProperty('--hw', `${(maxX - minX + pad * 2).toFixed(1)}px`)
       el.style.setProperty('--hh', `${(maxY - minY + pad * 2).toFixed(1)}px`)
-      el.dataset.ready = '1'
+      if (!el.dataset.ready) el.dataset.ready = '1'
     }
   })
 
@@ -202,7 +203,7 @@ export default function BananaScene(props: SceneProps) {
   return (
     <Canvas
       camera={{ position: [0, 0, 7], fov: 30, near: 0.1, far: 40 }}
-      dpr={capture !== undefined ? 2 : [1, lowPower ? 1 : 1.35]}
+      dpr={capture !== undefined ? 2 : [1, lowPower || props.study ? 1 : 1.35]}
       gl={{ antialias: true, alpha: true, powerPreference: 'high-performance', preserveDrawingBuffer: capture !== undefined }}
       frameloop={props.active === false ? 'never' : 'always'}
       onCreated={({ gl }) => {
