@@ -50,3 +50,13 @@ HANDOFF.md
 # Local screenshots and generated capture output
 screenshots/
 debug-screenshots/
+ 
+# Private deployment and generated assets 
+/deploy/ 
+/backend/model/*.tflite 
+/frontend/public/vision-v1/ 
+*.pem 
+*.key 
+*.sql 
+*.sqlite 
+*.tar.gz
