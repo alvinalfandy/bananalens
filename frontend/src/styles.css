@@ -1,7 +1,7 @@
 @import '@fontsource-variable/bricolage-grotesque/wdth.css';
 @import '@fontsource-variable/dm-sans/index.css';
 @import '@fontsource-variable/geist-mono/index.css';
-@import 'tailwindcss';
+@import 'tailwindcss' source('./');
 
 @theme {
   --color-jungle: #102a1d;
@@ -28,10 +28,6 @@
   --ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
 }
 
-:root {
-  color-scheme: light;
-}
-
 html {
   -webkit-text-size-adjust: 100%;
   scroll-padding-top: 5rem;
@@ -39,18 +35,34 @@ html {
 
 body {
   font-family: var(--font-sans);
-  background: var(--color-paper);
-  color: var(--color-ink);
+  color-scheme: dark;
   font-optical-sizing: auto;
   -webkit-font-smoothing: antialiased;
   text-rendering: optimizeLegibility;
   overflow-x: clip;
 }
 
+/* Semua rute membuka hero gelap. Bagian terang selalu memasangkan latar dan tinta. */
 body[data-theme='dark'] {
   background: var(--color-jungle);
   color: var(--color-ivory);
 }
+body[data-theme='dark'], .on-dark {
+  --focus-color: var(--color-lime);
+}
+.paper-page {
+  color-scheme: light;
+  background: var(--color-paper);
+  color: var(--color-ink);
+  --focus-color: var(--color-jungle);
+}
+.paper-page .on-dark { --focus-color: var(--color-lime); color-scheme: dark }
+.btn.btn-nav { min-height: 2.5rem; padding: 0 1rem; font-size: .92rem }
+.route-sweep {
+  position: fixed; inset: 0 0 auto; height: 2px; background: var(--color-lime);
+  z-index: 60; pointer-events: none; animation: route-sweep .36s var(--ease-out-quart) both;
+}
+@keyframes route-sweep { from { transform: translateX(-100%) } to { transform: translateX(100%) } }
 
 h1,
 h2,
@@ -74,19 +86,16 @@ p {
 
 /* Fokus keyboard terlihat di semua tema */
 :focus-visible {
-  outline: 2px solid var(--color-jungle);
+  outline: 2px solid var(--focus-color);
   outline-offset: 3px;
   border-radius: 2px;
 }
-[data-theme='dark'] :focus-visible,
-.on-dark :focus-visible {
-  outline-color: var(--color-lime);
-}
-
 ::selection {
   background: var(--color-lime);
   color: var(--color-jungle);
 }
+
+button:not(:disabled), summary { cursor: pointer }
 
 /* ---------- Tombol ---------- */
 .btn {
@@ -182,25 +191,6 @@ p {
   background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='160' height='160'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  0 0 0 .9 0'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>");
 }
 
-/* Garis pemindai */
-@keyframes scan-sweep {
-  0% {
-    transform: translateY(-4%);
-  }
-  100% {
-    transform: translateY(104%);
-  }
-}
-.scanline {
-  animation: scan-sweep 1.6s cubic-bezier(0.45, 0, 0.55, 1) infinite alternate;
-}
-
-@keyframes pulse-dot {
-  50% {
-    opacity: 0.3;
-  }
-}
-
 .skip-link {
   position: fixed;
   left: 1rem;
@@ -222,6 +212,117 @@ input[type='range'] {
   height: 2.5rem;
 }
 
+
+/* ---------- Ghost di atas gelap (halaman internal) ---------- */
+.on-dark .btn-ghost {
+  border-color: color-mix(in oklab, var(--color-ivory) 38%, transparent);
+  color: var(--color-ivory);
+}
+@media (hover: hover) {
+  .on-dark .btn-ghost:hover:not(:disabled) {
+    background: color-mix(in oklab, var(--color-ivory) 10%, transparent);
+    color: var(--color-ivory);
+  }
+}
+
+/* ---------- Bahasa visual lab ---------- */
+/* Grid teknis halus; memudar ke tepi */
+.tech-grid {
+  background-image:
+    linear-gradient(to right, color-mix(in oklab, var(--grid, #d4f478) 9%, transparent) 1px, transparent 1px),
+    linear-gradient(to bottom, color-mix(in oklab, var(--grid, #d4f478) 9%, transparent) 1px, transparent 1px);
+  background-size: 32px 32px;
+  -webkit-mask-image: radial-gradient(75% 70% at 50% 45%, #000 20%, transparent 100%);
+  mask-image: radial-gradient(75% 70% at 50% 45%, #000 20%, transparent 100%);
+}
+.tech-grid-fine {
+  background-image:
+    linear-gradient(to right, rgba(250, 251, 246, 0.07) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(250, 251, 246, 0.07) 1px, transparent 1px);
+  background-size: 24px 24px;
+}
+/* Penggaris tepi */
+.ruler-x {
+  background-image: repeating-linear-gradient(to right, rgba(250, 251, 246, 0.35) 0 1px, transparent 1px 12px);
+}
+/* Braket yang bernapas / menyempit */
+.brackets {
+  transition: color 500ms var(--ease-out-quart), inset 500ms var(--ease-out-expo), --s 300ms;
+}
+@keyframes bracket-breathe {
+  0%, 100% { opacity: 0.55; transform: scale(1); }
+  50% { opacity: 1; transform: scale(0.985); }
+}
+.brackets-idle { animation: bracket-breathe 3.4s ease-in-out infinite; }
+@keyframes bracket-lock {
+  0% { transform: scale(1.04); opacity: 0.4; }
+  100% { transform: scale(1); opacity: 1; }
+}
+.brackets-lock { animation: bracket-lock 420ms var(--ease-out-expo) both; }
+
+/* Garis laser: bergerak atas ke bawah dalam bingkai */
+@keyframes laser-move {
+  from { top: 0%; }
+  to { top: 100%; }
+}
+.laser {
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 2px;
+  transform: translateY(-50%);
+  background: linear-gradient(90deg, transparent, var(--accent, #d4f478) 18%, #f4ffd0 50%, var(--accent, #d4f478) 82%, transparent);
+  box-shadow: 0 0 14px 3px color-mix(in oklab, var(--accent, #d4f478) 70%, transparent), 0 0 46px 12px color-mix(in oklab, var(--accent, #d4f478) 28%, transparent);
+  animation: laser-move 1.9s cubic-bezier(0.55, 0.05, 0.45, 0.95) infinite alternate;
+}
+/* Cahaya mengikuti laser: gradasi tipis di atasnya */
+.laser-trail {
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 38%;
+  transform: translateY(-100%);
+  background: linear-gradient(to top, color-mix(in oklab, var(--accent, #d4f478) 18%, transparent), transparent);
+}
+
+/* Titik status berdenyut */
+@keyframes ping-soft {
+  0% { transform: scale(1); opacity: 0.7; }
+  80%, 100% { transform: scale(2.6); opacity: 0; }
+}
+.dot-live { position: relative; }
+.dot-live::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: 999px;
+  background: inherit;
+  animation: ping-soft 1.8s ease-out infinite;
+}
+
+/* Aliran data pada diagram SVG */
+@keyframes flow-dash {
+  to { stroke-dashoffset: -24; }
+}
+.flow { stroke-dasharray: 4 8; animation: flow-dash 1.4s linear infinite; }
+
+/* Panel pemindai */
+.panel {
+  position: relative;
+  border: 1px solid color-mix(in oklab, var(--color-ivory) 14%, transparent);
+  background: linear-gradient(150deg, rgb(40 77 56 / .78), rgb(17 45 32 / .88));
+  color: var(--color-ivory);
+  border-radius: 12px;
+}
+
+/* Slider Grad-CAM */
+input[type='range'].range-lab {
+  accent-color: var(--accent, #d4f478);
+}
+
+.no-scrollbar { scrollbar-width: none; }
+.no-scrollbar::-webkit-scrollbar { display: none; }
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
@@ -230,27 +331,94 @@ input[type='range'] {
     animation-iteration-count: 1 !important;
     scroll-behavior: auto !important;
     transition-duration: 0.001ms !important;
+    transition-delay: 0s !important;
+    animation-delay: 0s !important;
   }
-  .scanline {
-    animation: none;
-    top: 50%;
+  .laser { animation: none; top: 50%; }
+  .flow { animation: none; }
+}
+
+@keyframes dot-in {
+  from { transform: scale(0); opacity: 0; }
+  to { transform: scale(1); opacity: 1; }
+}
+.dot-in { animation: dot-in 420ms var(--ease-out-expo) both; }
+@media (prefers-reduced-motion: reduce) {
+  .dot-in { animation: none; }
+}
+
+.light-section { --focus-color: var(--color-jungle) }
+.hero-title { text-shadow: 0 2px 24px rgb(10 30 18 / .35) }
+@media (max-width: 639px) {
+  .scan-actions .btn { padding-inline: .85rem }
+}
+@media (min-width: 1200px) and (min-height: 850px) {
+  #foto[data-phase='done'] {
+    position: sticky;
+    top: 5rem;
+    --frame-height: clamp(16rem, 100svh - 35rem, 62svh);
   }
 }
 
-/* Entry polish: transform/opacity only; content remains interactive. */
-.entry-intro{position:fixed;right:24px;bottom:24px;z-index:90;display:flex;align-items:center;gap:16px;padding:12px 24px 12px 10px;background:#102a1d;color:#f0f3e7;border:1px solid #a6bc4860;border-radius:18px;box-shadow:0 12px 32px #0002;pointer-events:none;animation:entry-card 1.7s both}
-.entry-intro strong{font-family:var(--font-display),sans-serif;font-size:20px;letter-spacing:-.04em}
-.entry-specimen{position:relative;width:72px;height:72px;overflow:hidden;border-radius:12px;background:#ffffff05}
-.entry-specimen svg{width:100%;height:100%}
-.entry-ripe{animation:entry-ripen 1.1s .15s both}
-.entry-scan{position:absolute;left:8px;right:8px;top:0;height:1px;background:#d4f478;animation:entry-scan 1.1s .1s both}
-.entry-stages{display:flex;gap:5px;margin-top:10px}.entry-stages i{width:18px;height:3px;border-radius:3px;background:#438d46}.entry-stages i:nth-child(2){background:#a6bc48}.entry-stages i:nth-child(3){background:#eac044}.entry-stages i:nth-child(4){background:#95613d}
-.page-reveal{animation:page-reveal .24s ease-out both}
-.page-loading{min-height:60svh;display:grid;align-content:center;justify-items:center;gap:16px;color:#4a5a4d}.page-loading span{width:64px;height:2px;position:relative;overflow:hidden;background:#a6bc4840}.page-loading span:after{content:'';position:absolute;inset:0;background:#438d46;animation:loading-scan .9s ease-in-out infinite}.page-loading p{font-size:14px}
-@keyframes entry-card{0%{opacity:0;transform:translateY(12px)}15%,78%{opacity:1;transform:translateY(0)}100%{opacity:0;transform:translateY(6px)}}
-@keyframes entry-ripen{from{opacity:0}to{opacity:1}}
-@keyframes entry-scan{from{opacity:0;transform:translateY(8px)}15%,80%{opacity:1}to{opacity:0;transform:translateY(68px)}}
-@keyframes page-reveal{from{opacity:.85;transform:translateY(3px)}to{opacity:1;transform:none}}
-@keyframes loading-scan{from{transform:translateX(-100%)}to{transform:translateX(100%)}}
-@media(max-width:600px){.entry-intro{right:16px;bottom:16px;padding-right:18px}.entry-specimen{width:56px;height:56px}}
-@media(prefers-reduced-motion:reduce){.entry-intro{display:none}.page-reveal,.page-loading span:after{animation:none}}
+.signal {
+  color: var(--color-lime); --period: 9s;
+  position: relative; display: grid; place-items: center;
+  width: 92px; aspect-ratio: 1; flex: none;
+  margin: auto; isolation: isolate; transition: color .32s;
+}
+.signal::before {
+  content: ''; position: absolute; inset: -38%; z-index: -1;
+  background: radial-gradient(closest-side,currentColor, transparent);
+  opacity: .17;
+}
+.signal i {
+  position: absolute; inset: 6%; border: 1px solid currentColor;
+  border-radius: 54% 46% 42% 58% / 55% 42% 58% 45%;
+  animation: orbit var(--period) linear infinite; opacity: .72;
+}
+.signal i:nth-child(2) { inset: 2%; opacity: .42; animation-direction: reverse; animation-duration: calc(var(--period)*.8) }
+.signal i:nth-child(3) { inset: 11%; opacity: .53; animation-delay: -2.4s; color: var(--color-gold) }
+.signal path { transform-origin: center; animation: ripple calc(var(--period)*.24) ease-in-out infinite alternate }
+.signal path:nth-child(2) { opacity: .64; animation-delay: -.7s; color: var(--color-gold) }
+.signal path:nth-child(3) { opacity: .58; animation-delay: -1.35s; color: var(--color-ivory) }
+.signal[data-state=detecting] { --period: 2.9s; color: var(--color-gold) }
+.signal[data-state=analyzing] { --period: 2s }
+.signal[data-state=rejected] { --period: 12s; color: var(--color-gold) }
+.signal[data-state=error] { color: #ffab9d }
+.signal[data-state=error] i { animation: none }
+.signal[data-state=done] { width: 42px; margin: 0; animation: dot-in .45s var(--ease-out-expo) both }
+.signal[data-state=done] svg { width: 22px }
+@keyframes orbit { to { transform: rotate(1turn) } }
+@keyframes ripple { 0% { transform: scaleY(-.85) } 100% { transform: scaleY(1) } }
+#foto[data-phase=detecting] .brackets { color: var(--color-gold); animation: bracket-breathe 1.2s infinite }
+#foto[data-phase=analyzing] .brackets { animation: bracket-breathe .8s infinite }
+.lab-dialog {
+  margin: auto; color: var(--color-ivory); background: var(--color-jungle);
+  border: 1px solid #fafbf63d; padding: clamp(16px, 3vw, 32px); border-radius: 16px;
+  width: min(95vw, 660px); max-height: 92dvh; overscroll-behavior: contain;
+}
+.lab-dialog::backdrop { background: #08180fce; backdrop-filter: blur(6px) }
+body:has(.lab-dialog[open]) { overflow: hidden }
+@media (prefers-reduced-motion:reduce) {
+  .signal i, .signal path, .signal[data-state=done] { animation: none }
+}
+
+.viewer-tools, .viewer-modes { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; margin-top: 12px }
+.viewer-tools { justify-content: center; border-bottom: 1px solid #fafbf632; padding-bottom: 8px }
+.viewer-tools button, .viewer-modes button {
+  display: grid; place-items: center; min-width: 42px; min-height: 42px; padding: 0 9px;
+  border-radius: 6px; font-size: .87rem; font-weight: 600;
+}
+.viewer-modes button { flex: auto; background: #fafbf610 }
+.viewer-modes button[aria-pressed=true] { background: var(--color-lime); color: var(--color-jungle) }
+.viewer-tools button:disabled { opacity: .48 }
+.viewer-tools button:enabled:hover { background: #fafbf620 }
+.inspector figcaption { margin-top: 6px; font-size: .84rem; text-align: center }
+.lab-dialog.image-dialog {
+  width: 100vw; height: 100dvh; max-width: none; max-height: none; border-radius: 0;
+  padding: 16px; --frame-height: max(12rem, 100dvh - 18rem);
+}
+.image-dialog .inspector { margin: auto; max-width: 1280px }
+.image-dialog .viewer-modes, .image-dialog label, .image-dialog p { max-width: 660px; margin-inline: auto }
+.image-dialog p { text-align: center }
+.image-dialog .viewer-tools button:last-child { position: fixed; right: 10px; top: 10px; background: #102a1de8; border: 1px solid #fafbf680 }

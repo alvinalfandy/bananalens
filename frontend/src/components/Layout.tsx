@@ -11,7 +11,6 @@ const LINKS = [
 
 function Nav() {
   const { pathname } = useLocation()
-  const dark = pathname === '/'
   const [open, setOpen] = useState(false)
   const [scrolled, setScrolled] = useState(false)
   useEffect(() => setOpen(false), [pathname])
@@ -28,32 +27,33 @@ function Nav() {
     return () => window.removeEventListener('keydown', k)
   }, [open])
 
-  const tone = dark ? `text-ivory on-dark transition-colors duration-300 ${scrolled || open ? 'bg-jungle/85 backdrop-blur-sm' : ''}` : 'text-ink border-b border-line/70 bg-paper/90 backdrop-blur-sm'
+  const tone = scrolled || open ? 'bg-jungle/95 backdrop-blur-sm' : 'bg-transparent'
+  const scanning = pathname.toLowerCase().replace(/\/+$/, '') === '/scanner'
   const link = (active: boolean) =>
     `relative px-1 py-2 text-[0.95rem] font-medium transition-colors ${
-      active ? (dark ? 'text-lime' : 'text-jungle') : dark ? 'text-ivory/80 hover:text-ivory' : 'text-ink-2 hover:text-ink'
+      active ? 'text-lime' : 'text-ivory/85 hover:text-ivory'
     } after:absolute after:inset-x-1 after:-bottom-0.5 after:h-[2px] after:origin-left after:scale-x-0 after:bg-current after:transition-transform after:duration-200 ${
       active ? 'after:scale-x-100' : ''
     }`
 
   return (
-    <header className={`fixed inset-x-0 top-0 z-50 ${tone}`} style={dark ? { ['--logo-fruit' as string]: '#F5CE42' } : undefined}>
+    <header className={`fixed inset-x-0 top-0 z-50 on-dark text-ivory transition-colors duration-200 ${tone}`}>
       <div className="mx-auto flex h-16 max-w-[1440px] items-center justify-between px-5 sm:px-8">
         <Link to="/" aria-label="BananaLens, ke beranda" className="rounded">
-          <Logo onDark={dark} />
+          <Logo onDark />
         </Link>
-        <nav aria-label="Navigasi utama" className="hidden items-center gap-7 sm:flex">
+        <nav aria-label="Navigasi utama" className="hidden items-center gap-7 md:flex">
           {LINKS.map((l) => (
             <NavLink key={l.to} to={l.to} className={({ isActive }) => link(isActive)}>
               {l.label}
             </NavLink>
           ))}
-          <Link to="/scanner" className={`btn !min-h-10 !px-4 !text-[0.92rem] ${dark ? 'btn-lime' : 'btn-ink'}`}>
-            Mulai Analisis
-          </Link>
+          {!scanning && (
+            <Link to="/scanner" className="btn btn-lime btn-nav">Mulai Analisis</Link>
+          )}
         </nav>
         <button
-          className="grid size-11 place-items-center rounded sm:hidden"
+          className="grid size-11 place-items-center rounded md:hidden"
           aria-expanded={open}
           aria-controls="menu-mobile"
           aria-label={open ? 'Tutup menu' : 'Buka menu'}
@@ -63,7 +63,7 @@ function Nav() {
         </button>
       </div>
       {open && (
-        <nav id="menu-mobile" aria-label="Menu seluler" className={`border-t px-5 pb-5 pt-2 sm:hidden ${dark ? 'border-ivory/15 bg-jungle' : 'border-line bg-paper'}`}>
+        <nav id="menu-mobile" aria-label="Menu seluler" onClick={() => setOpen(false)} className="border-t border-ivory/15 bg-jungle px-5 pb-5 pt-2 md:hidden">
           <ul className="flex flex-col">
             {LINKS.map((l) => (
               <li key={l.to}>
@@ -80,10 +80,8 @@ function Nav() {
 }
 
 function Footer() {
-  const { pathname } = useLocation()
-  const dark = pathname === '/'
   return (
-    <footer className={dark ? 'bg-jungle text-ivory/80' : 'bg-jungle text-ivory/80'}>
+    <footer className="on-dark border-t border-ivory/15 bg-jungle text-ivory/80">
       <div className="mx-auto grid max-w-[1440px] gap-10 px-5 py-14 sm:px-8 md:grid-cols-[1.4fr_1fr_1fr]">
         <div className="on-dark max-w-sm">
           <Logo className="text-ivory" size="footer" onDark />

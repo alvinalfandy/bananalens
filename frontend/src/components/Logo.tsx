@@ -5,9 +5,9 @@ export function Logo({ onDark = false, size = 'nav', className = '' }: { onDark?
       <img
         src="/brand/mascot.webp"
         alt=""
-        width={size === 'footer' ? 40 : 40}
-        height={size === 'footer' ? 40 : 40}
-        className="size-8 object-contain sm:size-10"
+        width={40}
+        height={40}
+        className={size === 'footer' ? 'size-10 object-contain' : 'size-8 object-contain sm:size-10'}
         decoding="async"
       />
       <span className={`font-display text-[1.35rem] leading-none font-bold tracking-tight ${onDark ? 'text-ivory' : 'text-jungle'}`}>
