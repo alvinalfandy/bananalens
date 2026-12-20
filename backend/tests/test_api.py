@@ -103,8 +103,14 @@ def test_health_and_model_info(client):
     assert j["parameters"] == 4_012_672 and j["classes"][0] == "Unripe" and j["evaluation"]["final_test"]["total"] == 296
 
 
+def rendered(stage=2, size=(480, 360)):
+    path = Path(__file__).resolve().parents[2] / 'frontend' / 'e2e' / 'fixtures' / f'render-stage{stage}.jpg'
+    with Image.open(path) as photo:
+        return photo.convert("RGB").resize(size)
+
+
 def test_predict_valid_formats(client):
-    img = synthetic_banana()
+    img = rendered()
     for fmt, name in (("JPEG", "a.jpg"), ("PNG", "a.png"), ("WEBP", "a.webp")):
         r = client.post("/api/predict", files={"file": (name, to_bytes(img, fmt), "application/octet-stream")})
         assert r.status_code == 200, r.text
@@ -115,7 +121,7 @@ def test_predict_valid_formats(client):
 
 
 def test_predict_matches_direct_engine(client, engine):
-    img = synthetic_banana(seed=4)
+    img = rendered(1)
     r = client.post("/api/predict", files={"file": ("a.png", to_bytes(img, "PNG"), "image/png")}).json()
     d = engine.predict(Image.open(io.BytesIO(to_bytes(img, "PNG"))).convert("RGB"))
     for k, v in d.probabilities.items():
@@ -123,10 +129,10 @@ def test_predict_matches_direct_engine(client, engine):
 
 
 def test_rgba_and_palette_png(client):
-    rgba = Image.new("RGBA", (200, 150), (240, 210, 70, 128))
+    rgba = rendered().convert("RGBA")
     r = client.post("/api/predict", files={"file": ("a.png", to_bytes(rgba, "PNG"), "image/png")})
     assert r.status_code == 200
-    pal = synthetic_banana().convert("P")
+    pal = rendered().quantize()
     r = client.post("/api/predict", files={"file": ("p.png", to_bytes(pal, "PNG"), "image/png")})
     assert r.status_code == 200
 
@@ -181,7 +187,7 @@ def test_missing_file_and_unknown_route(client):
 
 
 def test_exif_orientation_applied(client):
-    img = synthetic_banana(size=(400, 200))
+    img = rendered(size=(200, 400)).transpose(Image.Transpose.ROTATE_90)
     exif = Image.Exif()
     exif[0x0112] = 6  # rotate 90 CW saat ditampilkan
     b = io.BytesIO()
@@ -193,7 +199,7 @@ def test_exif_orientation_applied(client):
 
 # ------------------------------------------------------------------ grad-cam
 def test_gradcam_response(client):
-    img = synthetic_banana(size=(640, 480))
+    img = rendered(size=(640, 480))
     r = client.post("/api/gradcam", files={"file": ("g.jpg", to_bytes(img), "image/jpeg")})
     assert r.status_code == 200, r.text
     j = r.json()
@@ -241,7 +247,7 @@ def test_gradcam_matches_hook_reference(engine):
 
 
 def test_gradcam_target_class_and_invalid(client):
-    img = to_bytes(synthetic_banana())
+    img = to_bytes(rendered())
     r = client.post("/api/gradcam", files={"file": ("g.jpg", img, "image/jpeg")}, data={"target_class": "Overripe"})
     assert r.status_code == 200 and r.json()["target_class"] == "Overripe"
     r = client.post("/api/gradcam", files={"file": ("g.jpg", img, "image/jpeg")}, data={"target_class": "Mangga"})
@@ -258,7 +264,7 @@ def test_gradcam_does_not_mutate_model_or_grads(engine):
 
 
 def test_concurrent_requests_consistent(client, engine):
-    imgs = [synthetic_banana(seed=s, color=c) for s, c in enumerate([(235, 200, 60), (90, 160, 70), (140, 90, 50), (200, 210, 80)])]
+    imgs = [rendered(i) for i in range(4)]
     expected = [engine.predict(i).probabilities for i in imgs]
     expected_cam = [engine.gradcam(i, None)["cam_grid_7x7"] for i in imgs]
     results: dict = {}
@@ -292,7 +298,7 @@ def test_no_files_persisted(client, tmp_path, monkeypatch):
     import tempfile
 
     before = set(Path(tempfile.gettempdir()).glob("*"))
-    client.post("/api/predict", files={"file": ("a.jpg", to_bytes(synthetic_banana()), "image/jpeg")})
+    client.post("/api/predict", files={"file": ("a.jpg", to_bytes(rendered()), "image/jpeg")})
     after = set(Path(tempfile.gettempdir()).glob("*"))
     new = [p for p in after - before if p.suffix.lower() in {".jpg", ".png", ".webp"}]
     assert not new
