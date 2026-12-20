@@ -1,4 +1,4 @@
-# Versi diuji pada Python 3.13 (Dockerfile memakai python:3.12-slim; kompatibel).
+# Gunakan Python 3.12 seperti pada Dockerfile.
 # Instal torch CPU: pip install torch torchvision --index-url https://download.pytorch.org/whl/cpu
 fastapi>=0.115,<1
 uvicorn[standard]>=0.30
@@ -7,3 +7,5 @@ pillow>=10.4
 numpy>=1.26
 torch>=2.4
 torchvision>=0.19
+anyio>=4,<5
+ai-edge-litert==2.5.0

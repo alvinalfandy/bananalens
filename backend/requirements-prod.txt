@@ -6,3 +6,5 @@ uvicorn[standard]>=0.30
 python-multipart>=0.0.9
 pillow>=10.4
 numpy>=1.26
+anyio>=4,<5
+ai-edge-litert==2.5.0
