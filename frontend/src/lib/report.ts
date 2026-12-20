@@ -1,5 +1,6 @@
 import type { GradcamResponse, PredictResponse } from './api'
 import { CLASS_META, CLASS_ORDER } from './classes'
+import { pct } from './format'
 
 function load(src: string): Promise<HTMLImageElement> {
   return new Promise((res, rej) => {
@@ -56,15 +57,8 @@ export async function renderReport(imageUrl: string, r: PredictResponse, g: Grad
     x.fillText(label, ox, y + ph + 22)
   }
   drawFit(img, pad, 'Foto asli')
-  if (heat) drawFit(img, pad + pwEff + gap, `Grad-CAM untuk kelas ${g!.target_class}`, heat)
+  if (heat) drawFit(img, pad + pw + gap, `Grad-CAM untuk kelas ${CLASS_META[g!.target_class].id}`, heat)
 
-  // ringkasan di kanan jika ruang tersedia
-  const right = pad + pwEff * panels + gap * panels
-  if (W - right > 240) {
-    x.fillStyle = '#182019'
-    x.font = '700 40px "Bricolage Grotesque Variable", sans-serif'
-    x.fillText(r.label_id, right, y + 44)
-  }
   y += ph + 60
 
   const m = CLASS_META[r.label]
@@ -72,7 +66,7 @@ export async function renderReport(imageUrl: string, r: PredictResponse, g: Grad
   x.fillRect(pad, y - 6, 14, 14)
   x.fillStyle = '#182019'
   x.font = '700 30px "Bricolage Grotesque Variable", sans-serif'
-  x.fillText(`${r.label_id}  ·  ${(r.confidence * 100).toFixed(1)}%`, pad + 26, y + 8)
+  x.fillText(`${r.label_id}  ·  ${pct(r.confidence)}`, pad + 26, y + 8)
   y += 36
   for (const k of CLASS_ORDER) {
     const p = r.probabilities[k]
@@ -82,10 +76,10 @@ export async function renderReport(imageUrl: string, r: PredictResponse, g: Grad
     x.fillStyle = '#DCE3D0'
     x.fillRect(pad + 190, y + 6, 700, 18)
     x.fillStyle = CLASS_META[k].color
-    x.fillRect(pad + 190, y + 6, Math.max(2, 700 * p), 18)
+    x.fillRect(pad + 190, y + 6, 700 * p, 18)
     x.fillStyle = '#182019'
     x.font = '500 16px "Geist Mono Variable", monospace'
-    x.fillText(`${(p * 100).toFixed(2)}%`, pad + 910, y + 21)
+    x.fillText(pct(p), pad + 910, y + 21)
     y += 44
   }
   y += 18
@@ -96,7 +90,7 @@ export async function renderReport(imageUrl: string, r: PredictResponse, g: Grad
   x.font = '400 14px "DM Sans Variable", sans-serif'
   const note = [
     'Confidence adalah skor keyakinan model (softmax), bukan jaminan bahwa prediksi benar.',
-    'Grad-CAM menunjukkan area yang memengaruhi prediksi; ini bukan deteksi objek. Model belum diuji untuk menolak objek selain pisang.',
+    'Grad-CAM menunjukkan area yang memengaruhi prediksi. Peta ini tidak menunjukkan batas objek. Deteksi objek dilakukan terpisah sebelum klasifikasi.',
   ]
   note.forEach((t, i) => x.fillText(t, pad, y + i * 21))
 
@@ -111,4 +105,35 @@ export function downloadBlob(blob: Blob, name: string) {
   a.click()
   a.remove()
   setTimeout(() => URL.revokeObjectURL(a.href), 2000)
+}
+
+/** The original and the server heatmap share the same pixel rectangle. */
+export async function comparisonImage(url: string, cam: GradcamResponse, opacity: number): Promise<Blob> {
+  const [im, heat] = await Promise.all([load(url), load('data:image/png;base64,' + cam.heatmap_png_base64)])
+  const scale = Math.min(1500/im.width, 1800/im.height)
+  const w = Math.round(im.width*scale), h = Math.round(im.height*scale)
+  const slot = Math.max(380, w)
+  const c = document.createElement('canvas')
+  c.width = slot*2+96
+  c.height = h+148
+  const ctx = c.getContext('2d')!
+  ctx.fillStyle = '#102a1d'
+  ctx.fillRect(0,0,c.width,c.height)
+  ctx.fillStyle = '#d4f478'
+  ctx.font = 'bold 34px "DM Sans Variable", sans-serif'
+  ctx.fillText('BananaLens',32,50)
+  ;[0,1].forEach(i => {
+    const x=32+(slot-w)/2+i*(slot+32)
+    ctx.fillStyle='white'
+    ctx.fillRect(x,78,w,h)
+    ctx.drawImage(im,x,78,w,h)
+    if (i) {
+      ctx.globalAlpha=opacity
+      ctx.drawImage(heat,x,78,w,h)
+      ctx.globalAlpha=1
+    }
+    ctx.font = '26px "DM Sans Variable", sans-serif'
+    ctx.fillText(i ? 'Grad-CAM · '+Math.round(opacity*100)+'%' : 'Foto asli',32+i*(slot+32),h+120)
+  })
+  return new Promise((resolve,reject) => c.toBlob(b => b ? resolve(b) : reject(new Error('PNG')), 'image/png'))
 }
