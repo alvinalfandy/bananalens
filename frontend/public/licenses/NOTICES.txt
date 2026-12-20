@@ -1,0 +1,13 @@
+BananaLens Advanced
+
+@mediapipe/tasks-vision 0.10.22-rc.20250304 (MediaPipe Authors, Apache-2.0)
+https://github.com/google-ai-edge/mediapipe
+The packaged JS and WASM files in /vision-v1/ are copied without changes.
+See Apache-2.0.txt.
+
+pdf-lib 1.17.1 (MIT)
+https://github.com/Hopding/pdf-lib
+See pdf-lib.txt.
+
+The EfficientDet-Lite0 INT8 model is retrieved separately by backend/fetch_detector.py.
+https://ai.google.dev/edge/mediapipe/solutions/vision/object_detector
