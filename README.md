@@ -1,65 +1,142 @@
 # BananaLens
 
-BananaLens estimates banana ripeness from a photo. It pairs an EfficientNet-B0 classifier with Grad-CAM visualizations in a responsive web application.
+BananaLens is a computer vision application that detects bananas and estimates their ripeness from photographs or a live camera feed.
 
-**Live website:** [banana.saburo.biz.id](https://banana.saburo.biz.id/)
+[Live Demo](https://banana.saburo.biz.id/) · [Scanner](https://banana.saburo.biz.id/scanner) · [Model Evaluation](https://banana.saburo.biz.id/evaluasi)
 
 ## Features
 
-- Classifies images as unripe, half-ripe, ripe, or overripe.
-- Accepts JPEG, PNG, and WebP uploads, and can capture a photo from a device camera.
-- Shows per-class confidence scores and a Grad-CAM heatmap.
-- Provides model evaluation charts and downloadable PNG and JSON reports.
-- Runs inference on CPU; the website includes an interactive Three.js landing-page scene.
+- Real-time banana detection with bounding boxes.
+- Image uploads and mobile camera support.
+- Automatic object and image quality validation.
+- Four-stage ripeness classification.
+- Interactive Grad-CAM visualization with zoom and opacity controls.
+- Local scan history with optional storage.
+- Downloadable PDF and PNG analysis reports.
+- Interactive 3D ripeness visualization.
+- Model evaluation charts and confusion matrix.
 
-## Technology
+## Architecture
 
-- **Frontend:** React, TypeScript, Vite, Tailwind CSS, Motion, Three.js, and React Three Fiber.
-- **Backend:** FastAPI, PyTorch, torchvision, Pillow, and NumPy.
-- **Model:** fine-tuned EfficientNet-B0, initialized from `torchvision.models.EfficientNet_B0_Weights.DEFAULT` (`IMAGENET1K_V1`), 224 × 224 input, four ripeness classes. See the [official Torchvision weights documentation](https://docs.pytorch.org/vision/main/models/generated/torchvision.models.efficientnet_b0.html).
-- **Deployment:** Docker Compose or systemd with Nginx as a reverse proxy.
+| Component | Technology |
+| --- | --- |
+| Frontend | React, TypeScript, Vite, Tailwind CSS |
+| Animation | Motion, Three.js, React Three Fiber |
+| Backend | FastAPI, Python |
+| Object Detection | EfficientDet-Lite0 INT8 |
+| Classification | EfficientNet-B0 |
+| Deep Learning | PyTorch, torchvision |
+| Explainability | Grad-CAM |
+| Local Storage | IndexedDB |
 
-## Model evaluation
+## Inference Pipeline
 
-The supplied BananaID experiment results report performance on a final test set of 296 images. These are the recorded experiment results, not a new independent evaluation.
+1. Capture or upload an image.
+2. Detect the banana and validate image quality.
+3. Preprocess the image for classification.
+4. Predict ripeness using EfficientNet-B0.
+5. Generate a Grad-CAM heatmap.
+6. Display the prediction and class probabilities.
 
-The training run initialized from Torchvision's `IMAGENET1K_V1` weights and fine-tuned on BananaID. The trained checkpoint is not included in this repository: Torchvision says pretrained weights may have terms derived from their training datasets, while the ImageNet access agreement we reviewed does not explicitly settle redistribution of fine-tuned checkpoint weights. Obtain a separately authorized checkpoint and place it at `backend/model/banana_model.pth` before starting the API.
+## Model Performance
 
-| Metric | Result |
+EfficientNet-B0 was initialized with Torchvision
+`IMAGENET1K_V1` weights and fine-tuned on BananaID.
+
+The dataset contains 1,960 original images.
+
+| Dataset split | Images |
 | --- | ---: |
-| Accuracy | 88.18% (261 / 296) |
-| Macro precision | 89.30% |
-| Macro recall | 87.52% |
+| Training | 1,372 |
+| Validation | 292 |
+| Testing | 296 |
+
+### Test Results
+
+| Metric | Score |
+| --- | ---: |
+| Accuracy | 88.18% |
+| Macro Precision | 89.30% |
+| Macro Recall | 87.52% |
 | Macro F1 | 88.01% |
 
-| Class | Precision | Recall | F1 | Test images |
+### Classification Report
+
+| Class | Precision | Recall | F1 | Support |
 | --- | ---: | ---: | ---: | ---: |
 | Unripe | 88.71% | 91.67% | 90.16% | 60 |
 | Half-ripe | 88.57% | 86.11% | 87.32% | 72 |
 | Ripe | 83.64% | 95.83% | 89.32% | 96 |
 | Overripe | 96.30% | 76.47% | 85.25% | 68 |
 
-The model predicts one of the four classes for every image; it has not been evaluated to reject non-banana images. Confidence is a model score, not a guarantee that a prediction is correct. Grad-CAM highlights influential image regions and is not object detection.
+These metrics describe the classification model evaluated on
+296 held-out images. The complete detection and classification
+pipeline has not been benchmarked on a separate test set.
 
-## Run locally
+## Getting Started
 
-Requirements: Python 3.12 or newer and Node.js 22 or newer.
+### Requirements
 
-Start the API in one terminal:
+- Python 3.12
+- Node.js 22
+- npm
+
+### Clone Repository
+
+```bash
+git clone https://github.com/alvinalfandy/bananalens.git
+cd bananalens
+```
+
+### Backend
 
 ```bash
 cd backend
 python -m venv .venv
-# Activate the virtual environment before continuing.
+```
+
+Activate the virtual environment.
+
+Windows:
+
+```cmd
+.venv\Scripts\activate
+```
+
+Linux / macOS:
+
+```bash
+source .venv/bin/activate
+```
+
+Install dependencies and download the detector.
+
+```bash
 python -m pip install --upgrade pip
 pip install torch torchvision --index-url https://download.pytorch.org/whl/cpu
 pip install -r requirements-prod.txt
+python fetch_detector.py
+```
+
+The fine-tuned classification checkpoint is distributed separately.
+Place an authorized checkpoint at:
+
+```text
+backend/model/banana_model.pth
+```
+
+The expected checksum is available in
+`backend/model/banana_model.pth.sha256`.
+
+Start the API.
+
+```bash
 uvicorn app.main:app --port 8000
 ```
 
-Before starting the API, place an authorized `banana_model.pth` at `backend/model/banana_model.pth`. The expected checksum is recorded in `backend/model/banana_model.pth.sha256`.
+### Frontend
 
-Start the frontend in a second terminal:
+Open a second terminal.
 
 ```bash
 cd frontend
@@ -67,24 +144,47 @@ npm ci
 npm run dev
 ```
 
-Open [http://localhost:5173](http://localhost:5173). Vite proxies `/api` requests to the local API. The interactive API documentation is at [http://localhost:8000/api/docs](http://localhost:8000/api/docs).
+Open http://localhost:5173.
 
-To build the frontend for the API server, run `npm run build` from `frontend/`. The build creates `frontend/dist`; FastAPI serves it when frontend serving is enabled.
-
-## Deployment
-
-For Docker, place an authorized checkpoint at `backend/model/banana_model.pth`, copy `deploy/bananalens.env.example` to `deploy/bananalens.env`, then run:
+### Production Build
 
 ```bash
-docker compose up -d --build
+npm run build
 ```
 
-The Compose service mounts the checkpoint read-only instead of copying it into the image. It binds the service to localhost. Put a TLS-enabled reverse proxy in front of it for public access; HTTPS is required for browser camera access. See [DEPLOYMENT.md](DEPLOYMENT.md) and the generic examples in `deploy/` for systemd and Nginx.
+The production assets are generated in `frontend/dist`.
 
-## Dataset attribution and project licensing
+Camera access requires HTTPS or localhost.
 
-The supplied model metadata identifies BananaID as the training dataset. The checkpoint is a model trained from that dataset; the original dataset images are not included here.
+## API
 
-BananaID: Siti Mutrofin, Chastine Fatichah, Anny Yuniarti, and Eko Setiawan (2025), *An image dataset of banana varieties and ripeness stages in Indonesia designed for classification*, Mendeley Data, Version 1, [DOI: 10.17632/h6n5srjjyw.1](https://doi.org/10.17632/h6n5srjjyw.1). The dataset is published under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
+| Method | Endpoint | Description |
+| --- | --- | --- |
+| GET | `/api/health` | Service and model status |
+| POST | `/api/predict` | Ripeness classification |
+| POST | `/api/gradcam` | Prediction heatmap |
 
-Font and icon notices, including the font license text, are in [third-party-assets.txt](frontend/public/licenses/third-party-assets.txt); the frontend build copies this notice to `/licenses/third-party-assets.txt`. This repository does not assign a reuse license to the BananaLens source code or checkpoint.
+## Dataset
+
+BananaID — An image dataset of banana varieties and ripeness
+stages in Indonesia designed for classification.
+
+Siti Mutrofin, Chastine Fatichah, Anny Yuniarti,
+and Eko Setiawan (2025). Mendeley Data, Version 1.
+
+- [Dataset DOI](https://doi.org/10.17632/h6n5srjjyw.1)
+- [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)
+
+## Licensing
+
+Original dataset images and trained classification weights are
+excluded from this repository.
+
+Pretrained model references are available in the
+[Torchvision documentation](https://docs.pytorch.org/vision/main/models/generated/torchvision.models.efficientnet_b0.html).
+
+Third-party notices are available in
+[frontend/public/licenses](frontend/public/licenses/).
+
+No separate reuse license is granted for the application source
+code or trained checkpoint.
