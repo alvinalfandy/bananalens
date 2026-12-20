@@ -60,3 +60,8 @@ debug-screenshots/
 *.sql 
 *.sqlite 
 *.tar.gz
+ 
+/.dockerignore 
+/Dockerfile 
+/docker-compose.yml 
+/DEPLOYMENT.md
