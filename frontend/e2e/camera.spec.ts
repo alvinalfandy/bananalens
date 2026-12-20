@@ -6,15 +6,17 @@ test.describe('Kamera: izin diberikan (kamera palsu Chromium)', () => {
 
   test('ambil foto dari kamera lalu analisis', async ({ page }) => {
     await openScanner(page)
-    await page.locator('button.btn-ghost', { hasText: 'Ambil foto' }).click()
+    await page.locator('button.btn-ghost', { hasText: 'Live Scan' }).click()
     const shutter = page.locator('button.btn-lime', { hasText: 'Ambil foto' })
     await expect(shutter).toBeEnabled({ timeout: 20_000 })
     await shutter.click()
     await expect(page.getByRole('button', { name: 'Mulai analisis' })).toBeVisible()
-    const resp = page.waitForResponse((r) => r.url().endsWith('/api/predict'))
+    const resp = page.waitForResponse((r) => r.url().endsWith('/api/analyze'))
     await page.getByRole('button', { name: 'Mulai analisis' }).click()
     expect((await resp).status()).toBe(200)
-    await expect(page.getByText('Prediksi tingkat kematangan')).toBeVisible()
+    // Kamera bawaan Chromium menampilkan pola uji.
+    await expect(page.locator('#foto')).toHaveAttribute('data-phase', 'rejected')
+    await expect(page.getByTestId('gradcam-overlay')).toHaveCount(0)
   })
 
   test('menutup kamera menghentikan semua track', async ({ page }) => {
@@ -28,7 +30,7 @@ test.describe('Kamera: izin diberikan (kamera palsu Chromium)', () => {
       }
     })
     await openScanner(page)
-    await page.locator('button.btn-ghost', { hasText: 'Ambil foto' }).click()
+    await page.locator('button.btn-ghost', { hasText: 'Live Scan' }).click()
     await expect(page.locator('button.btn-lime', { hasText: 'Ambil foto' })).toBeEnabled({ timeout: 20_000 })
     await page.getByRole('button', { name: 'Tutup kamera' }).click()
     const states = await page.evaluate(() => (window as any).__tracks.map((t: MediaStreamTrack) => t.readyState))
@@ -50,7 +52,7 @@ test.describe('Kamera: penanganan izin dan galat', () => {
         navigator.mediaDevices.getUserMedia = () => Promise.reject(new DOMException('x', n))
       }, name)
       await openScanner(page)
-      await page.locator('button.btn-ghost', { hasText: 'Ambil foto' }).click()
+      await page.locator('button.btn-ghost', { hasText: 'Live Scan' }).click()
       await expect(page.getByRole('alert').filter({ hasText: re })).toBeVisible()
       await expect(page.getByRole('button', { name: 'Pakai kamera perangkat' })).toBeVisible()
       await page.getByRole('button', { name: 'Kembali' }).click()
@@ -61,7 +63,7 @@ test.describe('Kamera: penanganan izin dan galat', () => {
   test('API kamera tidak tersedia', async ({ page }) => {
     await page.addInitScript(() => Object.defineProperty(navigator, 'mediaDevices', { value: undefined, configurable: true }))
     await openScanner(page)
-    await page.locator('button.btn-ghost', { hasText: 'Ambil foto' }).click()
+    await page.locator('button.btn-ghost', { hasText: 'Live Scan' }).click()
     await expect(page.getByRole('alert')).toContainText(/kamera/i)
   })
 })

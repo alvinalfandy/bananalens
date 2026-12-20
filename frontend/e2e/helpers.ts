@@ -14,14 +14,15 @@ export async function upload(page: Page, fixture: string) {
   await page.setInputFiles('input[type=file][aria-label="Pilih berkas gambar"]', FX(fixture))
 }
 
-/** Unggah, analisis, dan kembalikan respons mentah /api/predict dan /api/gradcam. */
+/** Satu unggahan dengan hasil tiap tahap dalam format NDJSON. */
 export async function analyze(page: Page, fixture: string) {
   await upload(page, fixture)
-  const pPred = page.waitForResponse((r) => r.url().endsWith('/api/predict'))
-  const pCam = page.waitForResponse((r) => r.url().endsWith('/api/gradcam'))
+  const response = page.waitForResponse(r => r.url().endsWith('/api/analyze'))
   await page.getByRole('button', { name: 'Mulai analisis' }).click()
-  const [rp, rc] = await Promise.all([pPred, pCam])
-  return { pred: await rp.json(), cam: await rc.json(), predStatus: rp.status(), camStatus: rc.status() }
+  const res = await response
+  const events = (await res.text()).trim().split('\n').map(line => JSON.parse(line))
+  expect(events.map(e => e.type)).toEqual(['detected', 'prediction', 'gradcam'])
+  return { pred: events[1].data, cam: events[2].data, predStatus: res.status(), camStatus: res.status() }
 }
 
 export async function noOverflow(page: Page) {
