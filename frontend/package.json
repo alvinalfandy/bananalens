@@ -1,24 +1,28 @@
 {
   "name": "bananalens-frontend",
   "private": true,
-  "version": "1.0.0",
+  "version": "2.0.0",
   "type": "module",
   "scripts": {
     "dev": "vite",
     "build": "tsc -b && vite build",
     "preview": "vite preview",
     "typecheck": "tsc -b --noEmit",
-    "test:e2e": "playwright test"
+    "test:e2e": "playwright test",
+    "prebuild": "node scripts/prepare-live.mjs",
+    "predev": "node scripts/prepare-live.mjs"
   },
   "dependencies": {
     "@fontsource-variable/bricolage-grotesque": "^5.3.2",
     "@fontsource-variable/dm-sans": "^5.3.1",
     "@fontsource-variable/geist-mono": "^5.3.1",
+    "@mediapipe/tasks-vision": "0.10.22-rc.20250304",
     "@phosphor-icons/react": "^2.1.10",
     "@react-three/drei": "^10.7.9",
     "@react-three/fiber": "^9.8.2",
     "gsap": "^3.15.1",
     "motion": "^15.0.2",
+    "pdf-lib": "^1.17.1",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "react-router-dom": "^7.18.7",

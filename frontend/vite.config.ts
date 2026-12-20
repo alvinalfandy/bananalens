@@ -8,13 +8,11 @@ export default defineConfig({
   build: {
     target: 'es2022',
     chunkSizeWarningLimit: 900,
-    rollupOptions: {
+    // Pisahkan Three.js tanpa menarik dependensi React ke bundel renderer.
+    rolldownOptions: {
       output: {
-        manualChunks(id) {
-          if (id.includes('node_modules/three/')) return 'three'
-          if (id.includes('@react-three')) return 'r3f'
-          if (id.includes('node_modules/gsap')) return 'gsap'
-          if (id.includes('node_modules/motion') || id.includes('node_modules/framer-motion')) return 'motion'
+        codeSplitting: {
+          groups: [{ name: 'three', test: /node_modules[\\/]three[\\/]/, includeDependenciesRecursively: false }],
         },
       },
     },
