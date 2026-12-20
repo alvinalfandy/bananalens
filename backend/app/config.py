@@ -33,9 +33,9 @@ class Settings:
     min_side: int = _int("BANANALENS_MIN_SIDE", 32)
 
     # Jumlah inferensi paralel maksimum. Pada VPS 2 vCPU gunakan 1-2.
-    max_concurrency: int = _int("BANANALENS_MAX_CONCURRENCY", 2)
+    max_concurrency: int = _int("BANANALENS_MAX_CONCURRENCY", 1)
     queue_timeout_s: int = _int("BANANALENS_QUEUE_TIMEOUT_S", 20)
-    torch_threads: int = _int("BANANALENS_TORCH_THREADS", 0)  # 0 = default torch
+    torch_threads: int = _int("BANANALENS_TORCH_THREADS", 2)  # 0 = default torch
 
     # Orientasi EXIF diterapkan agar foto ponsel tidak terbaring dan agar
     # overlay Grad-CAM sejajar dengan gambar yang dilihat pengguna.
